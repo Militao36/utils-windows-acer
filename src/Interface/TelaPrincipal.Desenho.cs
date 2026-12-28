@@ -32,12 +32,13 @@ partial class TelaPrincipal
         if (aba == VisaoGeral && pedido.IntersectsWith(Graficos))
         {
             Grafico(g, new Rectangle(Margem, 188, 608, 220), "Temperatura da CPU", p => p.Temp, 20, 100, 20, "0", " °C", sensor.Erro ?? "Lendo o sensor...");
-            Grafico(g, new Rectangle(648, 188, 608, 220), leitor.Hibrido ? "Clock dos P-cores" : "Clock do processador", p => p.Mhz / 1000, 0, 6, 2, "0.00", " GHz", "Sem dados ainda");
+            Grafico(g, new Rectangle(648, 188, 608, 220), medicoes.Hibrido ? "Clock dos P-cores" : "Clock do processador", p => p.Mhz / 1000, 0, 6, 2, "0.00", " GHz", "Sem dados ainda");
         }
         if (Graficos.Contains(pedido)) return; // só o mouse andou no gráfico
 
         ADireita(g, (ModoJogo.Jogo != null ? $"Em jogo: {ModoJogo.Jogo}  ·  " : "") + bateria, normal, Tema.Tinta2, Largura - Margem, 20);
         if (aba == VisaoGeral) { Cartoes(g); Paineis(g); }
+        if (aba == Sistema) PaineisDoSistema(g);
     }
 
     void Cartoes(Graphics g)
@@ -45,10 +46,13 @@ partial class TelaPrincipal
         int temp = sensor.Temperatura;
         maxima = Math.Max(maxima, temp); // pode ter chegado leitura nova desde o último segundo
         bool quente = temp >= 95;
-        Cartao(g, 0, "Processador", temp > 0 ? $"{temp} °C" : "—", temp > 0 ? $"{(quente ? "⚠ No limite  ·  " : "")}máxima {maxima} °C" : sensor.Ligado ? "Lendo o sensor..." : "Sem leitura", quente);
+        var v = leitura.Video;
+        Cartao(g, 0, "Processador", temp > 0 ? $"{temp} °C" : "—", temp > 0 ? (quente ? "⚠ No limite" : $"máxima {maxima} °C") + (leitura.WattsCpu > 0 ? $"  ·  {leitura.WattsCpu:0} W" : "") : sensor.Ligado ? "Lendo o sensor..." : "Sem leitura", quente);
         Cartao(g, 1, "Clock", mhzP > 0 ? Ghz(mhzP) : "—", $"{NomeDoLimite()}  ·  uso {usoTotal:0}%");
-        Cartao(g, 2, "Placa de vídeo", gpuTemp > 0 ? $"{gpuTemp} °C" : "—", gpuTemp > 0 ? $"{gpuMhz} MHz" : "Sem leitura");
-        Cartao(g, 3, "Ventoinha", sensor.VentoinhaCpu > 0 ? $"{sensor.VentoinhaCpu} RPM" : "—", sensor.VentoinhaGpu > 0 ? $"vídeo {sensor.VentoinhaGpu} RPM" : temp > 0 ? "Parada" : "Sem leitura");
+        Cartao(g, 2, "Placa de vídeo", v.Existe ? $"{v.Temperatura} °C" : "—", v.Existe ? $"uso {v.Uso}%" + (v.Watts > 0 ? $"  ·  {v.Watts:0} W" : "") + $"  ·  {v.Mhz} MHz" : "Sem leitura");
+        var ram = leitura.Ram;
+        Cartao(g, 3, "Memória RAM", ram.Total > 0 ? $"{ram.Usada:0.0} GB" : "—", ram.Total > 0 ? $"{ram.Uso:0}% de {ram.Total:0.0} GB" : "Sem leitura");
+        Cartao(g, 4, "Ventoinha", sensor.VentoinhaCpu > 0 ? $"{sensor.VentoinhaCpu} RPM" : "—", sensor.VentoinhaGpu > 0 ? $"vídeo {sensor.VentoinhaGpu} RPM" : temp > 0 ? "Parada" : "Sem leitura");
     }
 
     string NomeDoLimite() { return limite == 0 ? "sem limite" : $"limite {Nome(limite)}"; }
@@ -59,9 +63,9 @@ partial class TelaPrincipal
         Painel(g, x, "Desempenho", "Limite de clock");
         x += Coluna + 16;
         Painel(g, x, "Ventoinha", "Quem controla");
-        Escrever(g, SituacaoVentoinha(), normal, Tema.Tinta, new Rectangle(x + 13, TopoPaineis + 122, 370, 60));
-        bool fora = Bateria.EmUso();
-        if (Modelo.ControlaVentoinha) Escrever(g, $"Subir aos poucos começa de leve em {CurvaVentoinha.Inicio(fora)} °C e só chega ao máximo perto de {(Modelo.Testado ? 100 : 95)} °C.", pequena, Tema.Tinta2, new Rectangle(x + 13, TopoPaineis + 212, 370, 50));
+        Escrever(g, RpmAtual() + SituacaoVentoinha(), normal, Tema.Tinta, new Rectangle(x + 13, TopoPaineis + 156, 370, 56));
+        string explicacao = ExplicacaoVentoinha();
+        if (explicacao != null) Escrever(g, explicacao, pequena, Tema.Tinta2, new Rectangle(x + 13, TopoPaineis + 222, 370, 46));
         x += Coluna + 16;
         Painel(g, x, "Energia", "Modo de uso");
         Escrever(g, "Taxa da tela", pequena, Tema.Tinta2, x + 13, TopoPaineis + 122);
@@ -74,6 +78,95 @@ partial class TelaPrincipal
         Escrever(g, legenda, pequena, Tema.Tinta2, x + 13, TopoPaineis + 46);
     }
 
+    string ExplicacaoVentoinha()
+    {
+        if (sensor.Perfil == PerfilVentoinha.Maximo) return "As duas ventoinhas em 100% o tempo todo.";
+        if (!sensor.ControlarVentoinha) return null;
+        return $"Começa de leve em {CurvaVentoinha.Inicio(Bateria.EmUso(), sensor.Perfil)} °C e só chega ao máximo perto de {(Modelo.Testado ? 100 : 95)} °C.";
+    }
+
+    // Aba Sistema: números em cima, ajustes embaixo.
+    void PaineisDoSistema(Graphics g)
+    {
+        const int Topo = 62, Alto = TopoSistema - Topo - 16, Baixo = Altura - TopoSistema - 24;
+        var v = leitura.Video;
+        var ram = leitura.Ram;
+        int x = Margem, y = Topo + 52;
+        QuadroComTitulo(g, x, Topo, Alto, "Consumo");
+        Linha(g, x, y, "Processador", leitura.WattsCpu > 0 ? $"{leitura.WattsCpu:0.0} W" : "—");
+        Linha(g, x, y + 36, "Placa de vídeo", v.Watts > 0 ? $"{v.Watts:0.0} W" : "—");
+        if (leitura.WattsCpu > 0 && v.Watts > 0) Linha(g, x, y + 72, "Os dois juntos", $"{leitura.WattsCpu + v.Watts:0.0} W");
+        double gasto = Bateria.Gasto();
+        Linha(g, x, y + 108, "PC inteiro", gasto > 0 ? $"{gasto:0.0} W" : "—");
+        Escrever(g, gasto > 0 ? "Medido pelo que sai da bateria." : "O notebook só informa o consumo do PC inteiro fora da tomada.", pequena, Tema.Tinta2, new Rectangle(x + 13, y + 152, 370, 46));
+
+        x += Coluna + 16;
+        QuadroComTitulo(g, x, Topo, Alto, "Memória");
+        Linha(g, x, y, "RAM em uso", ram.Total > 0 ? $"{ram.Usada:0.0} de {ram.Total:0.0} GB" : "—", ram.Uso);
+        Linha(g, x, y + 60, "RAM livre", ram.Total > 0 ? $"{ram.Total - ram.Usada:0.0} GB" : "—");
+        Linha(g, x, y + 108, "Memória de vídeo em uso", v.Memoria > 0 ? $"{v.MemoriaUsada:0.0} de {v.Memoria:0.0} GB" : "—", v.Memoria > 0 ? v.MemoriaUsada / v.Memoria * 100 : 0);
+
+        x += Coluna + 16;
+        QuadroComTitulo(g, x, Topo, Alto, "Uso");
+        Linha(g, x, y, "Processador", $"{usoTotal:0}%", usoTotal);
+        Linha(g, x, y + 60, "Placa de vídeo", v.Existe ? $"{v.Uso}%" : "—", v.Existe ? v.Uso : 0);
+        Linha(g, x, y + 120, "Clock do processador", mhzP > 0 ? Ghz(mhzP) : "—");
+        Linha(g, x, y + 156, "Clock da placa de vídeo", v.Existe ? $"{v.Mhz} MHz" : "—");
+
+        x = Margem;
+        QuadroComTitulo(g, x, TopoSistema, Baixo, "Modo da Acer");
+        Escrever(g, "O mesmo da tecla do PredatorSense", pequena, Tema.Tinta2, x + 13, TopoSistema + 46);
+        Escrever(g, SituacaoModo(), pequena, Tema.Tinta2, new Rectangle(x + 13, TopoSistema + 200, 370, 80));
+
+        x += Coluna + 16;
+        QuadroComTitulo(g, x, TopoSistema, Baixo, "Bateria e avisos");
+        if (sensor.LimiteDaBateria < 0)
+            Escrever(g, sensor.Temperatura > 0 ? "O limite de 80% não está disponível neste notebook." : "O limite de 80% depende do sensor da Acer, que está sem leitura.", pequena, Tema.Tinta2, new Rectangle(x + 13, TopoSistema + 256, 370, 46));
+
+        x += Coluna + 16;
+        var ultimo = ResumoDoJogo.Ultimo;
+        QuadroComTitulo(g, x, TopoSistema, Baixo, "Último jogo");
+        if (ultimo == null)
+        {
+            Escrever(g, "Jogue por mais de 1 minuto e feche o jogo: as médias aparecem aqui.", pequena, Tema.Tinta2, new Rectangle(x + 13, TopoSistema + 46, 370, 46));
+            return;
+        }
+        Escrever(g, ultimo.Jogo, pequena, Tema.Tinta2, new Rectangle(x + 13, TopoSistema + 46, 370, 18));
+        y = TopoSistema + 74;
+        foreach (var (nome, valor) in ultimo.Linhas()) { Linha(g, x, y, nome, valor); y += 32; }
+    }
+
+    string SituacaoModo()
+    {
+        if (!Modelo.TemModos) return $"Ainda não foi liberado para o {Modelo.Nome}.";
+        if (sensor.Modo < 0) return "Sem leitura do sensor da Acer.";
+        if (modoPedido >= 0 && desdeModo.Elapsed.TotalSeconds >= EsperaFirmware) return "⚠ O notebook não aceitou este modo agora. Alguns só funcionam na tomada.";
+        return "Muda quanta energia o processador e a placa de vídeo podem usar. O PredatorSense também pode trocar o modo.";
+    }
+
+    void QuadroComTitulo(Graphics g, int x, int y, int altura, string titulo)
+    {
+        Quadro(g, x, y, Coluna, altura);
+        Escrever(g, titulo, forte, Tema.Tinta, x + 13, y + 12);
+    }
+
+    // Nome à esquerda, valor à direita e, se for porcentagem, uma barra embaixo.
+    void Linha(Graphics g, int x, int y, string nome, string valor, double porcento = -1)
+    {
+        Escrever(g, nome, normal, Tema.Tinta2, x + 13, y);
+        ADireita(g, valor, normal, Tema.Tinta, x + Coluna - 13, y);
+        if (porcento < 0) return;
+        const int Largo = Coluna - 32;
+        Barra(g, x + 16, y + 30, Largo, Tema.Linha);
+        if (porcento >= 1) Barra(g, x + 16, y + 30, Math.Max(6, Largo * Math.Min(100, porcento) / 100), Tema.Azul);
+    }
+
+    string RpmAtual()
+    {
+        if (sensor.VentoinhaCpu <= 0) return "";
+        return $"Agora: {sensor.VentoinhaCpu} RPM" + (sensor.VentoinhaGpu > 0 ? $"  ·  vídeo {sensor.VentoinhaGpu} RPM" : "") + "\n";
+    }
+
     string SituacaoVentoinha()
     {
         int temp = sensor.Temperatura;
@@ -82,16 +175,19 @@ partial class TelaPrincipal
         if (temp == 0) return "Aguardando a temperatura...";
         if (sensor.Velocidade < 0) return "⚠ O notebook recusou o comando. A Acer continua no controle.";
         bool fora = Bateria.EmUso();
-        if (sensor.Velocidade == 0) return (fora ? "Na bateria, abaixo de " : "Abaixo de ") + CurvaVentoinha.Inicio(fora) + " °C: a Acer decide a velocidade.";
+        if (sensor.Perfil == PerfilVentoinha.Maximo) return $"Meta: 100%  ·  em {sensor.Velocidade}%";
+        if (sensor.Velocidade == 0 && temp >= CurvaVentoinha.Inicio(fora, sensor.Perfil)) return "Entrando neste perfil...";
+        if (sensor.Velocidade == 0) return (fora ? "Na bateria, abaixo de " : "Abaixo de ") + CurvaVentoinha.Inicio(fora, sensor.Perfil) + " °C: a Acer decide.";
         if (!Modelo.Testado) return (fora ? "Na bateria, v" : "V") + $"entoinhas em {sensor.Velocidade}%";
-        return (fora ? "Na bateria, meta: " : "Meta: ") + CurvaVentoinha.Meta(Math.Max(temp, (int)gpuTemp), fora) + " RPM  ·  em " + sensor.Velocidade + "%";
+        return (fora ? "Na bateria, meta: " : "Meta: ") + CurvaVentoinha.Meta(Math.Max(temp, (int)leitura.Video.Temperatura), fora, sensor.Perfil) + " RPM  ·  em " + sensor.Velocidade + "%";
     }
 
     void Cartao(Graphics g, int posicao, string titulo, string valor, string detalhe, bool alerta = false)
     {
-        int x = Margem + posicao * 312;
-        Quadro(g, x, 62, 296, 110);
-        if (alerta) Tema.Contornar(g, Tema.Critico, new RectangleF(E(x), E(62), E(296), E(110)), E(8));
+        const int Largo = 236;
+        int x = Margem + posicao * 249;
+        Quadro(g, x, 62, Largo, 110);
+        if (alerta) Tema.Contornar(g, Tema.Critico, new RectangleF(E(x), E(62), E(Largo), E(110)), E(8));
         Escrever(g, titulo, pequena, Tema.Tinta2, x + 13, 72);
         Escrever(g, valor, grande, Tema.Tinta, x + 10, 90);
         Escrever(g, detalhe, pequena, Tema.Tinta2, x + 13, 140);
@@ -108,7 +204,7 @@ partial class TelaPrincipal
             int linha = (n.Desempenho ? 0 : 1) + i / 8;
             int x = Margem + i % 8 * 155, y = 62 + linha * 108;
             Quadro(g, x, y, 147, 98);
-            Escrever(g, (!leitor.Hibrido ? "N" : n.Desempenho ? "P" : "E") + (i + 1), pequena, Tema.Tinta2, x + 11, y + 10);
+            Escrever(g, (!medicoes.Hibrido ? "N" : n.Desempenho ? "P" : "E") + (i + 1), pequena, Tema.Tinta2, x + 11, y + 10);
             ADireita(g, $"{n.Uso:0}%", pequena, Tema.Tinta2, x + 137, y + 10);
             Escrever(g, n.Mhz > 0 ? Ghz(n.Mhz) : "Parado", forte, n.Mhz > 0 ? Tema.Tinta : Tema.Tinta2, x + 11, y + 38);
             Barra(g, x + 13, y + 78, 121, Tema.Linha);

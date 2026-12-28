@@ -13,6 +13,8 @@
     <ApplicationIcon>..\recursos\icone.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- O instalador usa só parte do código do programa: alguns campos nunca recebem valor aqui. -->
+    <NoWarn>$(NoWarn);CS0649</NoWarn>
     <DebugType>none</DebugType>
     <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
     <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>

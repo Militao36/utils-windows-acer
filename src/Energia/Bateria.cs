@@ -24,5 +24,14 @@ static class Bateria
         return $"{t}  ·  gastando {watts:0.0} W  ·  cerca de {minutos / 60} h {minutos % 60:00} min";
     }
 
+    // Watts que o PC inteiro está tirando da bateria. 0 = na tomada ou sem leitura: na tomada o
+    // notebook não informa o consumo total.
+    public static double Gasto()
+    {
+        var b = new int[8];
+        if (!EmUso() || CallNtPowerInformation(5, IntPtr.Zero, 0, b, 32) != 0 || b[4] == int.MinValue || b[4] >= 0) return 0;
+        return -b[4] / 1000.0;
+    }
+
     [DllImport("powrprof.dll")] static extern uint CallNtPowerInformation(int nivel, IntPtr entrada, int tamanhoEntrada, [Out] int[] saida, int tamanhoSaida);
 }

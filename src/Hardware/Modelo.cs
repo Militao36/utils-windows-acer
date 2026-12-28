@@ -18,6 +18,9 @@ static class Modelo
 
     public static bool ControlaVentoinha => Testado || MesmosComandos.Contains(Nome);
 
+    // O driver acer-wmi do Linux usa os modos de energia nestes. O ANV15-41 não está nele.
+    public static bool TemModos => Testado || Nome is "Nitro AN515-58" or "Nitro ANV15-51";
+
     static string LerNome()
     {
         using var k = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS");

@@ -48,7 +48,7 @@ static class Instalacao
     // true = removido.
     public static bool Desinstalar()
     {
-        if (MessageBox.Show("Remover o Utils Windows Acer deste PC? A ventoinha volta para o automático da Acer.",
+        if (MessageBox.Show("Remover o Utils Windows Acer deste PC? A ventoinha volta para o automático da Acer. O limite de carga e o modo da Acer ficam como estão.",
             "Utils Windows Acer", MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return false;
         if (!Pedir(ArgumentoRemover)) return false;
         Inicio.Desligar();

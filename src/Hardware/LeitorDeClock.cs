@@ -12,7 +12,8 @@ class LeitorDeClock : IDisposable
     const int IntervaloMinimo = 700; // ms
     readonly System.Diagnostics.Stopwatch desdeLeitura = new();
     double baseP, baseE;
-    IntPtr consulta, desempenho, uso;
+    IntPtr consulta, desempenho, uso, energia;
+    public double Watts { get; private set; } // do processador inteiro; 0 = o Windows não informa
 
     public LeitorDeClock()
     {
@@ -21,6 +22,8 @@ class LeitorDeClock : IDisposable
         Verificar(PdhOpenQuery(null, IntPtr.Zero, out consulta));
         Verificar(PdhAddEnglishCounter(consulta, @"\Processor Information(*)\% Processor Performance", IntPtr.Zero, out desempenho));
         Verificar(PdhAddEnglishCounter(consulta, @"\Processor Information(*)\% Processor Time", IntPtr.Zero, out uso));
+        // Nem todo processador ou versão do Windows tem este contador.
+        if (PdhAddEnglishCounter(consulta, @"\Energy Meter(*)\Power", IntPtr.Zero, out energia) != 0) energia = IntPtr.Zero;
         desdeLeitura.Start();
         PdhCollectQueryData(consulta); // a primeira leitura só serve de referência
     }
@@ -42,6 +45,10 @@ class LeitorDeClock : IDisposable
             n.Mhz = d.TryGetValue(nome, out double v) ? v * (n.Desempenho ? baseP : baseE) / 100 : 0;
             n.Uso = u.TryGetValue(nome, out v) ? Math.Max(0, Math.Min(100, v)) : 0;
         }
+        Watts = 0;
+        if (energia != IntPtr.Zero)
+            foreach (var e in Valores(energia))
+                if (e.Key.EndsWith("_PKG")) Watts += e.Value / 1000; // vem em mW
         return true;
     }
 

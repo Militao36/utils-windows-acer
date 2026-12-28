@@ -1,5 +1,6 @@
 // Temperaturas: processador e ventoinhas pelo sensor da Acer, placa de vídeo pela NVIDIA.
 using System;
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
@@ -10,29 +11,43 @@ using System.Text;
 using System.Threading;
 
 // O leitor (veja Instalacao.cs) cuida do firmware da Acer e conversa com a tela por um pipe: manda os
-// números e recebe só "1" ou "0" (controlar a ventoinha ou não). Separado, ele percebe se a tela
-// fechar ou travar e devolve a ventoinha à Acer.
+// números e recebe um byte por pedido:
+//   0 a 3    perfil da ventoinha (PerfilVentoinha), repetido o tempo todo como sinal de vida
+//   a a e    modo de energia, pela posição em Modos
+//   L ou D   liga ou desliga o limite de carga de 80%
+// Separado, ele percebe se o programa fechar ou travar e devolve a ventoinha à Acer.
 //
-// Qualquer programa do usuário pode se conectar a ele. Por isso não aceite pelo pipe velocidade,
-// caminho ou comando: quem decide a ventoinha é a curva, aqui dentro.
+// Qualquer programa do usuário pode se conectar a ele. Por isso só aceite escolhas de uma lista
+// fixa, nunca velocidade, caminho ou comando: quem decide a ventoinha é a curva, aqui dentro.
 class SensorAcer : IDisposable
 {
     public const string Argumento = "/sensor";
     const string Canal = "UtilsWindowsAcer_Sensor";
     const int SemContato = 10; // segundos sem notícia do programa até devolver a ventoinha à Acer
+    const int EntreLeiturasDaBateria = 30; // segundos
+    // Valores do firmware: Silencioso, Equilibrado, Desempenho, Turbo e Eco.
+    public static readonly int[] Modos = [0, 1, 4, 5, 6];
     const int EsperaEnvio = 5; // segundos até desistir de quem não lê as respostas
 
     public int Temperatura, VentoinhaCpu, VentoinhaGpu; // 0 = sem leitura
     public int Velocidade;                              // % aplicado; 0 = automático da Acer; -1 = recusado
-    public volatile bool ControlarVentoinha;
+    public int Video;                                   // temperatura da placa de vídeo, pela Acer
+    public int Modo = -1, LimiteDaBateria = -1;         // -1 = este notebook não tem
+    public volatile PerfilVentoinha Perfil;             // escolha do usuário; vale também ao reconectar
+    readonly ConcurrentQueue<byte> pedidos = new();
     public volatile string Erro;
     public volatile bool Ligado;
     NamedPipeClientStream pipe;
     volatile bool fechado;
 
+    public bool ControlarVentoinha => Perfil != PerfilVentoinha.Acer;
+
+    public void PedirModo(int modo) { pedidos.Enqueue((byte)('a' + Array.IndexOf(Modos, modo))); }
+    public void PedirLimiteDaBateria(bool ligar) { pedidos.Enqueue((byte)(ligar ? 'L' : 'D')); }
+
     public void Ligar()
     {
-        if (Ligado) return;
+        if (Ligado || fechado) return;
         Ligado = true;
         Erro = null;
         new Thread(Receber) { IsBackground = true }.Start();
@@ -51,8 +66,9 @@ class SensorAcer : IDisposable
             }
         }
         catch (Exception e) { Erro = e.Message; }
-        Temperatura = VentoinhaCpu = VentoinhaGpu = Velocidade = 0;
-        ControlarVentoinha = false;
+        Temperatura = VentoinhaCpu = VentoinhaGpu = Velocidade = Video = 0;
+        Modo = LimiteDaBateria = -1;
+        while (pedidos.TryDequeue(out _)) { } // um pedido antigo não deve valer ao reconectar
         Ligado = false;
     }
 
@@ -64,8 +80,8 @@ class SensorAcer : IDisposable
             {
                 while (!fechado && canal.IsConnected)
                 {
-                    var aviso = new[] { (byte)(ControlarVentoinha ? '1' : '0') };
-                    canal.Write(aviso, 0, 1);
+                    canal.WriteByte((byte)('0' + (int)Perfil));
+                    while (pedidos.TryDequeue(out byte pedido)) canal.WriteByte(pedido);
                     Thread.Sleep(500);
                 }
             }
@@ -83,6 +99,10 @@ class SensorAcer : IDisposable
                 VentoinhaCpu = int.Parse(v[1]);
                 VentoinhaGpu = int.Parse(v[2]);
                 Velocidade = int.Parse(v[3]);
+                if (v.Length < 7) continue; // leitor de uma versão anterior
+                Video = int.Parse(v[4]);
+                Modo = int.Parse(v[5]);
+                LimiteDaBateria = int.Parse(v[6]);
             }
         }
         if (Erro == null) Erro = "O leitor de temperatura foi fechado.";
@@ -140,7 +160,7 @@ class SensorAcer : IDisposable
 
     static void Trabalhar(Acer acer, Stream canal)
     {
-        int pedido = 0;
+        int pedido = 0, modoPedido = -1, bateriaPedida = -1;
         long contato = Stopwatch.GetTimestamp();
         new Thread(() =>
         {
@@ -149,8 +169,13 @@ class SensorAcer : IDisposable
                 int b;
                 while ((b = canal.ReadByte()) >= 0)
                 {
-                    Interlocked.Exchange(ref pedido, b == '1' ? 1 : 0);
-                    Interlocked.Exchange(ref contato, Stopwatch.GetTimestamp());
+                    if (b is >= '0' and <= '3')
+                    {
+                        Interlocked.Exchange(ref pedido, b - '0');
+                        Interlocked.Exchange(ref contato, Stopwatch.GetTimestamp());
+                    }
+                    else if (b >= 'a' && b < 'a' + Modos.Length) Interlocked.Exchange(ref modoPedido, Modos[b - 'a']);
+                    else if (b is 'L' or 'D') Interlocked.Exchange(ref bateriaPedida, b == 'L' ? 1 : 0);
                 }
             }
             catch (Exception) { }
@@ -159,18 +184,19 @@ class SensorAcer : IDisposable
 
         var curva = new CurvaVentoinha();
         bool suportado = Modelo.ControlaVentoinha, assumiu = false, recusou = false;
-        int aplicada = 0, desdeEnvio = 0;
+        int aplicada = 0, desdeEnvio = 0, desdeBateria = EntreLeiturasDaBateria, limite = -1;
         try
         {
             while (true)
             {
                 int cpu = Temperatura(acer, Acer.TempCpu), gpu = Temperatura(acer, Acer.TempGpu), rpm = acer.Ler(Acer.RpmCpu);
                 double silencio = (Stopwatch.GetTimestamp() - Interlocked.Read(ref contato)) / (double)Stopwatch.Frequency;
-                bool controlar = Interlocked.CompareExchange(ref pedido, 0, 0) == 1 && silencio < SemContato;
+                var perfil = (PerfilVentoinha)Interlocked.CompareExchange(ref pedido, 0, 0);
+                bool controlar = perfil != PerfilVentoinha.Acer && silencio < SemContato;
                 if (!controlar) { curva.Zerar(); recusou = false; }
 
                 // As duas ventoinhas esfriam o mesmo conjunto: vale a peça mais quente.
-                int nova = controlar && suportado && !recusou && cpu > 0 ? curva.Proxima(Math.Max(cpu, gpu), rpm, Bateria.EmUso()) : 0;
+                int nova = controlar && suportado && !recusou && cpu > 0 ? curva.Proxima(Math.Max(cpu, gpu), rpm, Bateria.EmUso(), perfil) : 0;
                 desdeEnvio++;
                 // Repete a cada 5 s porque o PredatorSense pode mudar a ventoinha por conta própria.
                 if (nova > 0 && (nova != aplicada || desdeEnvio >= 5))
@@ -182,8 +208,15 @@ class SensorAcer : IDisposable
                 if (nova == 0 && assumiu) assumiu = !acer.VoltarAoAutomatico(); // se falhar, tenta de novo
                 aplicada = nova;
 
+                // Só muda o que o próprio firmware diz ter, e só se for diferente do atual.
+                int modo = Modelo.TemModos ? acer.LerModo() : -1, novoModo = Interlocked.Exchange(ref modoPedido, -1);
+                if (modo >= 0 && novoModo >= 0 && novoModo != modo) { acer.MudarModo(novoModo); modo = acer.LerModo(); }
+                int novoLimite = Interlocked.Exchange(ref bateriaPedida, -1);
+                if (limite >= 0 && novoLimite >= 0 && novoLimite != limite) { acer.LimitarBateria(novoLimite == 1); desdeBateria = EntreLeiturasDaBateria; }
+                if (++desdeBateria > EntreLeiturasDaBateria) { limite = acer.LerLimiteDaBateria(); desdeBateria = 0; }
+
                 int situacao = controlar && (!suportado || recusou) ? -1 : aplicada;
-                Escrever(canal, $"{cpu} {rpm} {acer.Ler(Acer.RpmGpu)} {situacao}");
+                Escrever(canal, $"{cpu} {rpm} {acer.Ler(Acer.RpmGpu)} {situacao} {gpu} {modo} {limite}");
                 Thread.Sleep(1000);
             }
         }
