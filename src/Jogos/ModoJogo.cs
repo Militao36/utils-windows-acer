@@ -4,14 +4,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using Microsoft.Win32;
 
 static class ModoJogo
 {
-    static readonly string[] PastasDeJogos = { @"\steamapps\common\", @"\Epic Games\", @"\Riot Games\", @"\XboxGames\" };
-    // Ficam nessas pastas, mas não são jogos.
-    static readonly string[] NaoSaoJogos = { "EpicGamesLauncher.exe", "RiotClientServices.exe", "Riot Client.exe", "wallpaper32.exe", "wallpaper64.exe" };
-
     static int pid, ultimoPid;
     static bool mudouNaMao;
     public static string Jogo { get; private set; } // nome do jogo aberto, ou null
@@ -84,26 +79,9 @@ static class ModoJogo
         if (pid != 0 || daFrente == 0 || daFrente == ultimoPid) return;
         ultimoPid = daFrente;
         string exe = Caminho(daFrente);
-        if (exe == null || !EhJogo(exe)) return;
+        if (exe == null || !ListaDeJogos.EhJogo(exe)) return;
         pid = daFrente;
         Jogo = Path.GetFileNameWithoutExtension(exe);
-    }
-
-    internal static bool EhJogo(string exe)
-    {
-        string arquivo = Path.GetFileName(exe);
-        foreach (string n in NaoSaoJogos) if (n.Equals(arquivo, StringComparison.OrdinalIgnoreCase)) return false;
-        foreach (string p in PastasDeJogos) if (exe.IndexOf(p, StringComparison.OrdinalIgnoreCase) >= 0) return true;
-
-        // Jogos que o próprio Windows reconheceu (os mesmos da Game Bar).
-        using (var lista = Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore\Children"))
-        {
-            if (lista == null) return false;
-            foreach (string nome in lista.GetSubKeyNames())
-                using (var k = lista.OpenSubKey(nome))
-                    if (exe.Equals(k.GetValue("MatchedExeFullPath") as string, StringComparison.OrdinalIgnoreCase)) return true;
-        }
-        return false;
     }
 
     static bool Aberto(int id)

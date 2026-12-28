@@ -6,8 +6,8 @@ class CurvaVentoinha
 {
     // Abaixo do primeiro ponto (ou de Desliga, depois de assumir) quem controla é a Acer.
     class Perfil { public int Desliga; public int[] Graus, Rpm; public int Liga { get { return Graus[0]; } } }
-    // Leve até uns 80 °C e 20 a 30% acima do automático da Acer perto de 90 °C.
-    static readonly Perfil Tomada = new Perfil { Desliga = 70, Graus = new[] { 75, 85, 100 }, Rpm = new[] { 3700, 4950, 6200 } };
+    // Bem de leve de 70 a 75 °C, só para segurar a temperatura, sem degrau ao passar de 75, e 20 a 30% acima do automático da Acer perto de 90 °C.
+    static readonly Perfil Tomada = new Perfil { Desliga = 66, Graus = new[] { 70, 75, 80, 85, 100 }, Rpm = new[] { 3700, 3850, 4300, 4950, 6200 } };
     // Prioriza silêncio e bateria: só ajuda quando esquenta de verdade.
     static readonly Perfil Bateria = new Perfil { Desliga = 74, Graus = new[] { 80, 100 }, Rpm = new[] { 3700, 5500 } };
 
@@ -66,7 +66,8 @@ class CurvaVentoinha
         if (Math.Abs(falta) <= Folga) return atual;
         int passo = (int)Math.Round(falta * 0.5 / RpmPorPonto);
         if (passo == 0) passo = Math.Sign(falta);
-        passo = Math.Max(-4, Math.Min(8, passo)); // sobe mais rápido do que desce
+        // Devagar enquanto está morno, para não dar um salto de barulho; rápido só se esquentar mesmo.
+        passo = Math.Max(-3, Math.Min(media < 85 ? 2 : 8, passo));
         return atual = Math.Max(Menor, Math.Min(Maior, atual + passo));
     }
 

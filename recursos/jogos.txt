@@ -1,0 +1,75 @@
+# Lista de jogos do Utils Windows Acer. Para contribuir, acrescente uma linha e abra um Pull Request.
+#
+#   pasta:    tudo que roda dentro dessa pasta é jogo (use só o trecho que é igual em todo PC)
+#   jogo:     nome do arquivo .exe (* vale por qualquer texto)
+#   vizinho:  é jogo se este arquivo estiver na mesma pasta do .exe
+#   ignorar:  pasta (termina com \) ou .exe que não é jogo; vale mais que as linhas acima
+
+# Lojas
+pasta: \steamapps\common\
+pasta: \Epic Games\
+pasta: \Riot Games\
+pasta: \XboxGames\
+pasta: \GOG Games\
+pasta: \GOG Galaxy\Games\
+pasta: \EA Games\
+pasta: \Origin Games\
+pasta: \Ubisoft Game Launcher\games\
+pasta: \Rockstar Games\
+pasta: \Amazon Games\Library\
+pasta: \itch\apps\
+
+# Feitos em Unreal Engine e em Unity, de qualquer loja
+jogo: *-Win64-Shipping.exe
+jogo: *-WinGDK-Shipping.exe
+vizinho: UnityPlayer.dll
+
+# Battle.net
+jogo: cod.exe
+jogo: Overwatch.exe
+jogo: Wow.exe
+jogo: WowClassic.exe
+jogo: Diablo IV.exe
+jogo: Diablo III64.exe
+jogo: D2R.exe
+jogo: SC2_x64.exe
+jogo: Hearthstone.exe
+
+# Com instalador próprio
+jogo: RobloxPlayerBeta.exe
+jogo: Minecraft.Windows.exe
+jogo: GenshinImpact.exe
+jogo: StarRail.exe
+jogo: ZenlessZoneZero.exe
+jogo: EscapeFromTarkov.exe
+jogo: FiveM_*GTAProcess.exe
+jogo: osu!.exe
+
+# Minecraft Java: o Java que vem com o jogo
+pasta: \runtime\java-runtime-
+
+# Emuladores
+jogo: retroarch.exe
+jogo: pcsx2*.exe
+jogo: rpcs3.exe
+jogo: Dolphin.exe
+jogo: Ryujinx.exe
+jogo: PPSSPPWindows64.exe
+jogo: Cemu.exe
+
+# Não são jogos, mas ficam nas pastas acima
+ignorar: \Epic Games\Launcher\
+ignorar: \Rockstar Games\Launcher\
+ignorar: \Rockstar Games\Social Club\
+ignorar: \Riot Client\
+ignorar: Riot Client.exe
+ignorar: RiotClient*.exe
+ignorar: LeagueClient*.exe
+ignorar: UnrealEditor*.exe
+ignorar: UE4Editor.exe
+ignorar: CrashReportClient.exe
+ignorar: UnityCrashHandler*.exe
+ignorar: wallpaper32.exe
+ignorar: wallpaper64.exe
+ignorar: obs64.exe
+ignorar: blender.exe
