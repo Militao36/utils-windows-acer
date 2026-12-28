@@ -6,15 +6,14 @@ using System.Runtime.InteropServices;
 static class PreferenciaECores
 {
     const uint PreferirECores = 4, Automatico = 5;
-    static Guid processador = new Guid("54533251-82be-4824-96c1-47b60b740d00");
-    static Guid politica = new Guid("93b8b6dc-0698-4d1c-9ee4-0644e900c85d");      // SCHEDPOLICY
-    static Guid politicaCurta = new Guid("bae08b81-2d5e-4688-ad6a-13243356654b"); // SHORTSCHEDPOLICY
+    static Guid processador = new("54533251-82be-4824-96c1-47b60b740d00");
+    static Guid politica = new("93b8b6dc-0698-4d1c-9ee4-0644e900c85d");      // SCHEDPOLICY
+    static Guid politicaCurta = new("bae08b81-2d5e-4688-ad6a-13243356654b"); // SHORTSCHEDPOLICY
 
     public static bool Ligada()
     {
         Guid plano = PlanoDeEnergia.Ativo();
-        uint valor;
-        PlanoDeEnergia.Verificar(PowerReadDCValueIndex(IntPtr.Zero, ref plano, ref processador, ref politica, out valor));
+        PlanoDeEnergia.Verificar(PowerReadDCValueIndex(IntPtr.Zero, ref plano, ref processador, ref politica, out uint valor));
         return valor == PreferirECores;
     }
 

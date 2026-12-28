@@ -25,18 +25,20 @@ static class ListaDeJogos
 
     public static string[] DoUsuario()
     {
-        using (var k = Registry.CurrentUser.OpenSubKey(ChaveDoUsuario))
-            return k == null ? new string[0] : k.GetValueNames().Select(n => (string)k.GetValue(n)).OrderBy(c => c).ToArray();
+        using var k = Registry.CurrentUser.OpenSubKey(ChaveDoUsuario);
+        return k == null ? [] : [.. k.GetValueNames().Select(n => (string)k.GetValue(n)).OrderBy(c => c)];
     }
 
     public static void Adicionar(string exe)
     {
-        using (var k = Registry.CurrentUser.CreateSubKey(ChaveDoUsuario)) k.SetValue(exe.ToLowerInvariant(), exe);
+        using var k = Registry.CurrentUser.CreateSubKey(ChaveDoUsuario);
+        k.SetValue(exe.ToLowerInvariant(), exe);
     }
 
     public static void Remover(string exe)
     {
-        using (var k = Registry.CurrentUser.CreateSubKey(ChaveDoUsuario)) k.DeleteValue(exe.ToLowerInvariant(), false);
+        using var k = Registry.CurrentUser.CreateSubKey(ChaveDoUsuario);
+        k.DeleteValue(exe.ToLowerInvariant(), false);
     }
 
     static bool Contem(string exe, string trecho) { return exe.IndexOf(trecho, StringComparison.OrdinalIgnoreCase) >= 0; }
@@ -54,7 +56,7 @@ static class ListaDeJogos
             string linha;
             while ((linha = leitor.ReadLine()) != null)
             {
-                var partes = linha.Split(new[] { ':' }, 2);
+                var partes = linha.Split([':'], 2);
                 if (!linha.StartsWith("#") && partes.Length == 2) lidas.Add(partes);
             }
         }
@@ -64,13 +66,11 @@ static class ListaDeJogos
     // Os mesmos jogos da Game Bar.
     static bool ReconhecidoPeloWindows(string exe)
     {
-        using (var lista = Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore\Children"))
-        {
-            if (lista == null) return false;
-            foreach (string nome in lista.GetSubKeyNames())
-                using (var k = lista.OpenSubKey(nome))
-                    if (exe.Equals(k.GetValue("MatchedExeFullPath") as string, StringComparison.OrdinalIgnoreCase)) return true;
-        }
+        using var lista = Registry.CurrentUser.OpenSubKey(@"System\GameConfigStore\Children");
+        if (lista == null) return false;
+        foreach (string nome in lista.GetSubKeyNames())
+            using (var k = lista.OpenSubKey(nome))
+                if (exe.Equals(k.GetValue("MatchedExeFullPath") as string, StringComparison.OrdinalIgnoreCase)) return true;
         return false;
     }
 }

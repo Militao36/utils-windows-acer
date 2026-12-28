@@ -63,13 +63,13 @@ static class ModoJogo
             if (anterior == 0) Anterior = atual + 1;
             Aplicado = desejado;
             LimiteDeClock.Definir(desejado);
-            return "Jogo aberto (" + Jogo + "): limite de clock em " + desejado + " MHz.";
+            return $"Jogo aberto ({Jogo}): limite de clock em {desejado} MHz.";
         }
         if (jogando || anterior == 0) return null;
         Anterior = 0;
         if (LimiteDeClock.Ler() != Aplicado) return null; // já mudou por outro motivo
         LimiteDeClock.Definir(anterior - 1);
-        return "Jogo fechado: limite de clock de volta em " + (anterior == 1 ? "sem limite" : anterior - 1 + " MHz") + ".";
+        return $"Jogo fechado: limite de clock de volta em {(anterior == 1 ? "sem limite" : $"{anterior - 1} MHz")}.";
     }
 
     // Depois de achado, o jogo vale até fechar, mesmo com Alt+Tab.
@@ -86,14 +86,13 @@ static class ModoJogo
 
     static bool Aberto(int id)
     {
-        try { using (var p = Process.GetProcessById(id)) return true; }
+        try { using var p = Process.GetProcessById(id); return true; }
         catch (ArgumentException) { return false; }
     }
 
     static int PidDaFrente()
     {
-        int id;
-        GetWindowThreadProcessId(GetForegroundWindow(), out id);
+        GetWindowThreadProcessId(GetForegroundWindow(), out int id);
         return id;
     }
 

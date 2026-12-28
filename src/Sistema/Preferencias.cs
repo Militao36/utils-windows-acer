@@ -7,12 +7,13 @@ static class Preferencias
 
     public static int Ler(string nome, int padrao)
     {
-        using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Chave))
-            return k == null ? padrao : Convert.ToInt32(k.GetValue(nome, padrao));
+        using var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(Chave);
+        return k == null ? padrao : Convert.ToInt32(k.GetValue(nome, padrao));
     }
 
     public static void Gravar(string nome, int valor)
     {
-        using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Chave)) k.SetValue(nome, valor);
+        using var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(Chave);
+        k.SetValue(nome, valor);
     }
 }

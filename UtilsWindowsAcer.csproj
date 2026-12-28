@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- O .NET Framework 4.8 já vem no Windows 11: quem baixa o .exe não instala nada. -->
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <PlatformTarget>x64</PlatformTarget>
+    <Version>1.2.0</Version>
+    <Product>Utils Windows Acer</Product>
+    <AssemblyTitle>Utils Windows Acer</AssemblyTitle>
+    <ApplicationIcon>recursos\icone.ico</ApplicationIcon>
+    <ApplicationManifest>recursos\app.manifest</ApplicationManifest>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Um único .exe, sem .config nem .pdb (que guardaria caminhos do PC de quem compilou). -->
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <!-- A tela lê a versão: sem o código do commit no fim. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Management" />
+    <EmbeddedResource Include="recursos\icone.ico" LogicalName="icone.ico" />
+    <EmbeddedResource Include="recursos\jogos.txt" LogicalName="jogos.txt" />
+  </ItemGroup>
+
+</Project>

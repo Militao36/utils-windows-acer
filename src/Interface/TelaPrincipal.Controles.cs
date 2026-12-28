@@ -12,13 +12,13 @@ partial class TelaPrincipal
     // Tudo é desenhado numa folha de Largura x Altura, ampliada para caber na janela.
     const int Largura = 1280, Altura = 724;
     const int Margem = 24, Coluna = 400, TopoPaineis = 424; // os três painéis de ajuste, lado a lado
-    readonly Dictionary<Control, Rectangle> lugares = new Dictionary<Control, Rectangle>();
-    readonly Dictionary<Control, int> paginas = new Dictionary<Control, int>(); // aba de cada controle
-    readonly Dictionary<uint, BotaoPlano> botoes = new Dictionary<uint, BotaoPlano>();
+    readonly Dictionary<Control, Rectangle> lugares = [];
+    readonly Dictionary<Control, int> paginas = []; // aba de cada controle
+    readonly Dictionary<uint, BotaoPlano> botoes = [];
     readonly BotaoPlano[] abas;
     readonly BotaoPlano religar, normalModo, economia, hzMenor, hzMaior, ventoAcer, ventoCurva;
     readonly MenuSuperior menu;
-    readonly ToolTip dica = new ToolTip();
+    readonly ToolTip dica = new();
     Font pequena, normal, forte, grande;
     float escala;
     Point margem;
@@ -28,7 +28,7 @@ partial class TelaPrincipal
     {
         using (var g = CreateGraphics()) escala = g.DpiX / 96f;
         CriarFontes();
-        Text = "Utils Windows Acer " + new Version(Application.ProductVersion).ToString(3);
+        Text = $"Utils Windows Acer {new Version(Application.ProductVersion).ToString(3)}";
         Icon = icone;
         AutoScaleMode = AutoScaleMode.None;
         BackColor = Tema.Fundo;
@@ -39,11 +39,11 @@ partial class TelaPrincipal
         MinimumSize = new Size(900, 600);
         limite = LimiteDeClock.Ler();
 
-        abas = new[]
-        {
+        abas =
+        [
             Botao(-1, "Visão geral", Margem, 14, 120, delegate { MostrarAba(VisaoGeral); }),
             Botao(-1, "Núcleos", Margem + 128, 14, 120, delegate { MostrarAba(Nucleos); })
-        };
+        ];
         foreach (var b in abas) b.BackColor = Tema.Fundo;
         religar = Botao(VisaoGeral, "Tentar de novo", 176, 102, 130, delegate { sensor.Ligar(); AtualizarBotoes(); });
 
@@ -69,14 +69,16 @@ partial class TelaPrincipal
         x += Coluna + 16;
         ventoAcer = Botao(VisaoGeral, "Automática (Acer)", x, TopoPaineis + 70, 180, delegate { ControlarVentoinha(false); });
         ventoCurva = Botao(VisaoGeral, "Subir aos poucos", x + 188, TopoPaineis + 70, 180, delegate { ControlarVentoinha(true); });
-        dica.SetToolTip(ventoCurva, "Começa de leve em " + CurvaVentoinha.Inicio(false) + " °C, ou em " + CurvaVentoinha.Inicio(true) + " °C na bateria. Continua valendo com esta tela fechada.");
+        dica.SetToolTip(ventoCurva, $"Começa de leve em {CurvaVentoinha.Inicio(false)} °C, ou em {CurvaVentoinha.Inicio(true)} °C na bateria. Continua valendo com esta tela fechada.");
+
+        ventoCurva.Enabled = Modelo.ControlaVentoinha;
 
         // Energia
         x += Coluna + 16;
         normalModo = Botao(VisaoGeral, "Normal", x, TopoPaineis + 70, 180, delegate { Modo(false); });
         economia = Botao(VisaoGeral, "Economia", x + 188, TopoPaineis + 70, 180, delegate { Modo(true); });
         dica.SetToolTip(normalModo, "Tela na taxa máxima. O Windows escolhe os núcleos.");
-        dica.SetToolTip(economia, "Tela a 60 Hz. Na bateria, o Windows prefere os E-cores.");
+        dica.SetToolTip(economia, "Tela a 60 Hz. Na bateria, o Windows prefere os E-cores, se houver.");
         hzMenor = Botao(VisaoGeral, "", x, TopoPaineis + 146, 180, delegate { Tentar(() => TaxaDaTela.Definir(tela, menorHz)); });
         hzMaior = Botao(VisaoGeral, "", x + 188, TopoPaineis + 146, 180, delegate { Tentar(() => TaxaDaTela.Definir(tela, maiorHz)); });
         var automatica = Alternar("Economia automática fora da tomada", x, TopoPaineis + 222, 368, EconomiaAutomatica.Ligada);
@@ -112,8 +114,8 @@ partial class TelaPrincipal
         ventoCurva.Marcado = sensor.ControlarVentoinha;
         normalModo.Marcado = !preferirE;
         economia.Marcado = preferirE;
-        hzMenor.Text = menorHz + " Hz";
-        hzMaior.Text = maiorHz + " Hz";
+        hzMenor.Text = $"{menorHz} Hz";
+        hzMaior.Text = $"{maiorHz} Hz";
         hzMenor.Marcado = hz == menorHz;
         hzMaior.Marcado = hz == maiorHz;
         hzMaior.Visible = aba == VisaoGeral && maiorHz != menorHz;

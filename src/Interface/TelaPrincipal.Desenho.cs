@@ -8,7 +8,7 @@ using System.Windows.Forms;
 
 partial class TelaPrincipal
 {
-    Point mouse = new Point(-1, -1);
+    Point mouse = new(-1, -1);
 
     static string Nome(uint mhz) { return mhz == 0 ? "Sem limite" : (mhz / 1000.0).ToString("0.0#") + " GHz"; }
 
@@ -32,11 +32,11 @@ partial class TelaPrincipal
         if (aba == VisaoGeral && pedido.IntersectsWith(Graficos))
         {
             Grafico(g, new Rectangle(Margem, 188, 608, 220), "Temperatura da CPU", p => p.Temp, 20, 100, 20, "0", " °C", sensor.Erro ?? "Lendo o sensor...");
-            Grafico(g, new Rectangle(648, 188, 608, 220), "Clock dos P-cores", p => p.Mhz / 1000, 0, 6, 2, "0.00", " GHz", "Sem dados ainda");
+            Grafico(g, new Rectangle(648, 188, 608, 220), leitor.Hibrido ? "Clock dos P-cores" : "Clock do processador", p => p.Mhz / 1000, 0, 6, 2, "0.00", " GHz", "Sem dados ainda");
         }
         if (Graficos.Contains(pedido)) return; // só o mouse andou no gráfico
 
-        ADireita(g, (ModoJogo.Jogo != null ? "Em jogo: " + ModoJogo.Jogo + "  ·  " : "") + bateria, normal, Tema.Tinta2, Largura - Margem, 20);
+        ADireita(g, (ModoJogo.Jogo != null ? $"Em jogo: {ModoJogo.Jogo}  ·  " : "") + bateria, normal, Tema.Tinta2, Largura - Margem, 20);
         if (aba == VisaoGeral) { Cartoes(g); Paineis(g); }
     }
 
@@ -45,13 +45,13 @@ partial class TelaPrincipal
         int temp = sensor.Temperatura;
         maxima = Math.Max(maxima, temp); // pode ter chegado leitura nova desde o último segundo
         bool quente = temp >= 95;
-        Cartao(g, 0, "Processador", temp > 0 ? temp + " °C" : "—", temp > 0 ? (quente ? "⚠ No limite  ·  " : "") + "máxima " + maxima + " °C" : sensor.Ligado ? "Lendo o sensor..." : "Sem leitura", quente);
-        Cartao(g, 1, "Clock", mhzP > 0 ? Ghz(mhzP) : "—", NomeDoLimite() + "  ·  uso " + usoTotal.ToString("0") + "%");
-        Cartao(g, 2, "Placa de vídeo", gpuTemp > 0 ? gpuTemp + " °C" : "—", gpuTemp > 0 ? gpuMhz + " MHz" : "Sem leitura");
-        Cartao(g, 3, "Ventoinha", sensor.VentoinhaCpu > 0 ? sensor.VentoinhaCpu + " RPM" : "—", sensor.VentoinhaGpu > 0 ? "vídeo " + sensor.VentoinhaGpu + " RPM" : temp > 0 ? "Parada" : "Sem leitura");
+        Cartao(g, 0, "Processador", temp > 0 ? $"{temp} °C" : "—", temp > 0 ? $"{(quente ? "⚠ No limite  ·  " : "")}máxima {maxima} °C" : sensor.Ligado ? "Lendo o sensor..." : "Sem leitura", quente);
+        Cartao(g, 1, "Clock", mhzP > 0 ? Ghz(mhzP) : "—", $"{NomeDoLimite()}  ·  uso {usoTotal:0}%");
+        Cartao(g, 2, "Placa de vídeo", gpuTemp > 0 ? $"{gpuTemp} °C" : "—", gpuTemp > 0 ? $"{gpuMhz} MHz" : "Sem leitura");
+        Cartao(g, 3, "Ventoinha", sensor.VentoinhaCpu > 0 ? $"{sensor.VentoinhaCpu} RPM" : "—", sensor.VentoinhaGpu > 0 ? $"vídeo {sensor.VentoinhaGpu} RPM" : temp > 0 ? "Parada" : "Sem leitura");
     }
 
-    string NomeDoLimite() { return limite == 0 ? "sem limite" : "limite " + Nome(limite); }
+    string NomeDoLimite() { return limite == 0 ? "sem limite" : $"limite {Nome(limite)}"; }
 
     void Paineis(Graphics g)
     {
@@ -61,7 +61,7 @@ partial class TelaPrincipal
         Painel(g, x, "Ventoinha", "Quem controla");
         Escrever(g, SituacaoVentoinha(), normal, Tema.Tinta, new Rectangle(x + 13, TopoPaineis + 122, 370, 60));
         bool fora = Bateria.EmUso();
-        Escrever(g, "Subir aos poucos começa de leve em " + CurvaVentoinha.Inicio(fora) + " °C e só chega ao máximo perto de 100 °C.", pequena, Tema.Tinta2, new Rectangle(x + 13, TopoPaineis + 212, 370, 50));
+        if (Modelo.ControlaVentoinha) Escrever(g, $"Subir aos poucos começa de leve em {CurvaVentoinha.Inicio(fora)} °C e só chega ao máximo perto de {(Modelo.Testado ? 100 : 95)} °C.", pequena, Tema.Tinta2, new Rectangle(x + 13, TopoPaineis + 212, 370, 50));
         x += Coluna + 16;
         Painel(g, x, "Energia", "Modo de uso");
         Escrever(g, "Taxa da tela", pequena, Tema.Tinta2, x + 13, TopoPaineis + 122);
@@ -77,12 +77,14 @@ partial class TelaPrincipal
     string SituacaoVentoinha()
     {
         int temp = sensor.Temperatura;
+        if (!Modelo.ControlaVentoinha) return $"O controle ainda não foi liberado para o {Modelo.Nome}. A Acer decide a velocidade.";
         if (!sensor.ControlarVentoinha) return "A Acer decide a velocidade.";
         if (temp == 0) return "Aguardando a temperatura...";
         if (sensor.Velocidade < 0) return "⚠ O notebook recusou o comando. A Acer continua no controle.";
         bool fora = Bateria.EmUso();
         if (sensor.Velocidade == 0) return (fora ? "Na bateria, abaixo de " : "Abaixo de ") + CurvaVentoinha.Inicio(fora) + " °C: a Acer decide a velocidade.";
-        return (fora ? "Na bateria, meta: " : "Meta: ") + CurvaVentoinha.MetaRpm(Math.Max(temp, (int)gpuTemp), fora) + " RPM  ·  em " + sensor.Velocidade + "%";
+        if (!Modelo.Testado) return (fora ? "Na bateria, v" : "V") + $"entoinhas em {sensor.Velocidade}%";
+        return (fora ? "Na bateria, meta: " : "Meta: ") + CurvaVentoinha.Meta(Math.Max(temp, (int)gpuTemp), fora) + " RPM  ·  em " + sensor.Velocidade + "%";
     }
 
     void Cartao(Graphics g, int posicao, string titulo, string valor, string detalhe, bool alerta = false)
@@ -106,8 +108,8 @@ partial class TelaPrincipal
             int linha = (n.Desempenho ? 0 : 1) + i / 8;
             int x = Margem + i % 8 * 155, y = 62 + linha * 108;
             Quadro(g, x, y, 147, 98);
-            Escrever(g, (n.Desempenho ? "P" : "E") + (i + 1), pequena, Tema.Tinta2, x + 11, y + 10);
-            ADireita(g, n.Uso.ToString("0") + "%", pequena, Tema.Tinta2, x + 137, y + 10);
+            Escrever(g, (!leitor.Hibrido ? "N" : n.Desempenho ? "P" : "E") + (i + 1), pequena, Tema.Tinta2, x + 11, y + 10);
+            ADireita(g, $"{n.Uso:0}%", pequena, Tema.Tinta2, x + 137, y + 10);
             Escrever(g, n.Mhz > 0 ? Ghz(n.Mhz) : "Parado", forte, n.Mhz > 0 ? Tema.Tinta : Tema.Tinta2, x + 11, y + 38);
             Barra(g, x + 13, y + 78, 121, Tema.Linha);
             if (n.Uso >= 1) Barra(g, x + 13, y + 78, Math.Max(6, 121 * n.Uso / 100), Tema.Azul);
@@ -151,7 +153,7 @@ partial class TelaPrincipal
         var alvo = historico[k];
         using (var guia = new Pen(Tema.Tinta2)) g.DrawLine(guia, px(k), topo, px(k), baixo);
         using (var cor = new SolidBrush(Tema.Azul)) g.FillEllipse(cor, px(k) - E(4), py(valor(alvo)) - E(4), E(8), E(8));
-        string texto = valor(alvo).ToString(formato) + unidade + "  ·  " + (historico.Count - 1 - k) + " s atrás  ·  " + NomeNoTexto(alvo.Limite);
+        string texto = $"{valor(alvo).ToString(formato)}{unidade}  ·  {historico.Count - 1 - k} s atrás  ·  {NomeNoTexto(alvo.Limite)}";
         ADireita(g, texto, pequena, Tema.Tinta, r.Right - 14, r.Y + 13);
     }
 
@@ -159,9 +161,9 @@ partial class TelaPrincipal
     {
         Quadro(g, Margem, 396, 1232, 304);
         Escrever(g, "Comparação dos limites testados", forte, Tema.Tinta, 40, 412);
-        Escrever(g, "Só conta com uso total acima de " + UsoMinimo + "%", pequena, Tema.Tinta2, 300, 416);
-        int[] col = { 40, 220, 390, 560, 730, 900, 1070 };
-        string[] titulos = { "Limite", "Tempo medido", "Clock médio", "Clock máximo", "Temp. média", "Temp. máxima", "Uso médio" };
+        Escrever(g, $"Só conta com uso total acima de {UsoMinimo}%", pequena, Tema.Tinta2, 300, 416);
+        int[] col = [40, 220, 390, 560, 730, 900, 1070];
+        string[] titulos = ["Limite", "Tempo medido", "Clock médio", "Clock máximo", "Temp. média", "Temp. máxima", "Uso médio"];
         for (int i = 0; i < col.Length; i++) Escrever(g, titulos[i], pequena, Tema.Tinta2, col[i], 458);
         if (resultados.Count == 0)
         {
@@ -176,8 +178,8 @@ partial class TelaPrincipal
         {
             var r = l.Value;
             Color cor = l.Key == limite ? Tema.Tinta : Tema.Tinta2;
-            string[] v = { Nome(l.Key) + (l.Key == limite ? " (atual)" : ""), r.Segundos / 60 + " min " + r.Segundos % 60 + " s", Ghz(r.Mhz), Ghz(Pico(l.Key)),
-                r.SegundosTemp > 0 ? r.Temp.ToString("0") + " °C" : "—", r.SegundosTemp > 0 ? r.Maxima.ToString("0") + " °C" : "—", r.Uso.ToString("0") + "%" };
+            string[] v = [Nome(l.Key) + (l.Key == limite ? " (atual)" : ""), $"{r.Segundos / 60} min {r.Segundos % 60} s", Ghz(r.Mhz), Ghz(Pico(l.Key)),
+                r.SegundosTemp > 0 ? $"{r.Temp:0} °C" : "—", r.SegundosTemp > 0 ? $"{r.Maxima:0} °C" : "—", $"{r.Uso:0}%"];
             for (int i = 0; i < col.Length; i++) Escrever(g, v[i], normal, cor, col[i], y);
             y += 38;
         }
@@ -195,12 +197,14 @@ partial class TelaPrincipal
 
     void Escrever(Graphics g, string t, Font f, Color cor, int x, int y)
     {
-        using (var b = new SolidBrush(cor)) g.DrawString(t, f, b, E(x), E(y));
+        using var b = new SolidBrush(cor);
+        g.DrawString(t, f, b, E(x), E(y));
     }
 
     void Escrever(Graphics g, string t, Font f, Color cor, Rectangle r) // quebra linhas
     {
-        using (var b = new SolidBrush(cor)) g.DrawString(t, f, b, Area(r.X, r.Y, r.Width, r.Height));
+        using var b = new SolidBrush(cor);
+        g.DrawString(t, f, b, Area(r.X, r.Y, r.Width, r.Height));
     }
 
     void ADireita(Graphics g, string t, Font f, Color cor, int direita, int y)

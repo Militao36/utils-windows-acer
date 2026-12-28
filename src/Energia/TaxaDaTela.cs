@@ -51,7 +51,7 @@ static class TaxaDaTela
         BitConverter.GetBytes(BitConverter.ToInt32(m, oCampos) | CampoHz).CopyTo(m, oCampos);
         if (ChangeDisplaySettingsEx(tela, m, IntPtr.Zero, SoTestar, IntPtr.Zero) != 0
             || ChangeDisplaySettingsEx(tela, m, IntPtr.Zero, GravarEscolha, IntPtr.Zero) != 0)
-            throw new InvalidOperationException("O Windows não aceitou " + hz + " Hz nesta tela.");
+            throw new InvalidOperationException($"O Windows não aceitou {hz} Hz nesta tela.");
     }
 
     static bool Igual(byte[] a, byte[] b)

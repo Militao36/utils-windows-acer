@@ -12,8 +12,7 @@ static class AreasDeTrabalho
     // Se a área pedida ainda não existe, cria com Ctrl+Win+D.
     public static void IrPara(int destino, IntPtr janela)
     {
-        int atual, total;
-        Ler(out atual, out total);
+        Ler(out int atual, out int total);
         if (destino == atual) return;
         if (destino < total && TrocaDireta.IrPara(destino, janela)) return;
 
@@ -31,29 +30,26 @@ static class AreasDeTrabalho
     {
         atual = 0;
         total = 1;
-        using (var k = Registry.CurrentUser.OpenSubKey(Explorer + @"\VirtualDesktops"))
-        {
-            if (k == null) return;
-            var ids = k.GetValue("VirtualDesktopIDs") as byte[];
-            var id = k.GetValue("CurrentVirtualDesktop") as byte[] ?? AtualWindows10();
-            if (ids == null || ids.Length < 16) return;
-            total = ids.Length / 16;
-            if (id == null || id.Length != 16) return;
+        using var k = Registry.CurrentUser.OpenSubKey(Explorer + @"\VirtualDesktops");
+        if (k == null) return;
+        var id = k.GetValue("CurrentVirtualDesktop") as byte[] ?? AtualWindows10();
+        if (k.GetValue("VirtualDesktopIDs") is not byte[] ids || ids.Length < 16) return;
+        total = ids.Length / 16;
+        if (id == null || id.Length != 16) return;
 
-            var procurado = new Guid(id);
-            for (int i = 0; i < total; i++)
-            {
-                var b = new byte[16];
-                Array.Copy(ids, i * 16, b, 0, 16);
-                if (new Guid(b) == procurado) { atual = i; return; }
-            }
+        var procurado = new Guid(id);
+        for (int i = 0; i < total; i++)
+        {
+            var b = new byte[16];
+            Array.Copy(ids, i * 16, b, 0, 16);
+            if (new Guid(b) == procurado) { atual = i; return; }
         }
     }
 
     static byte[] AtualWindows10()
     {
         int sessao = Process.GetCurrentProcess().SessionId;
-        using (var k = Registry.CurrentUser.OpenSubKey(Explorer + @"\SessionInfo\" + sessao + @"\VirtualDesktops"))
-            return k == null ? null : k.GetValue("CurrentVirtualDesktop") as byte[];
+        using var k = Registry.CurrentUser.OpenSubKey(Explorer + @"\SessionInfo\" + sessao + @"\VirtualDesktops");
+        return k == null ? null : k.GetValue("CurrentVirtualDesktop") as byte[];
     }
 }

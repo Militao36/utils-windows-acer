@@ -34,7 +34,7 @@ class BotaoPlano : Button
         float raio = Height * 0.2f;
         Tema.Preencher(g, marcado ? Tema.Azul : sobre ? Tema.BotaoSobre : Tema.Botao, r, raio);
         if (Focused && ShowFocusCues) Tema.Contornar(g, Tema.Tinta, r, raio);
-        TextRenderer.DrawText(g, Text, Font, ClientRectangle, marcado ? Color.White : Tema.Tinta,
+        TextRenderer.DrawText(g, Text, Font, ClientRectangle, marcado ? Color.White : Enabled ? Tema.Tinta : Tema.Tinta2,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
     }
 }

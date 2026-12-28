@@ -6,7 +6,7 @@ using System.Windows.Forms;
 // Barra no alto da janela: jogos adicionados pelo usuário e links do projeto.
 class MenuSuperior : MenuStrip
 {
-    readonly ToolStripMenuItem jogos = new ToolStripMenuItem("Jogos") { ForeColor = Tema.Tinta };
+    readonly ToolStripMenuItem jogos = new("Jogos") { ForeColor = Tema.Tinta };
 
     public MenuSuperior()
     {
@@ -33,7 +33,7 @@ class MenuSuperior : MenuStrip
         foreach (string exe in meus)
         {
             string caminho = exe;
-            var item = Item("Remover " + Path.GetFileNameWithoutExtension(exe), () => ListaDeJogos.Remover(caminho));
+            var item = Item($"Remover {Path.GetFileNameWithoutExtension(exe)}", () => ListaDeJogos.Remover(caminho));
             item.ToolTipText = exe;
             jogos.DropDownItems.Add(item);
         }
@@ -41,8 +41,8 @@ class MenuSuperior : MenuStrip
 
     void AdicionarJogo()
     {
-        using (var d = new OpenFileDialog { Title = "Escolha o .exe do jogo (não o do launcher)", Filter = "Programas (*.exe)|*.exe" })
-            if (d.ShowDialog(FindForm()) == DialogResult.OK) ListaDeJogos.Adicionar(d.FileName);
+        using var d = new OpenFileDialog { Title = "Escolha o .exe do jogo (não o do launcher)", Filter = "Programas (*.exe)|*.exe" };
+        if (d.ShowDialog(FindForm()) == DialogResult.OK) ListaDeJogos.Adicionar(d.FileName);
     }
 
     static ToolStripMenuItem Item(string texto, Action acao)
@@ -55,7 +55,7 @@ class MenuSuperior : MenuStrip
         return Item(texto, () =>
         {
             try { Projeto.Abrir(endereco); }
-            catch (Exception e) { MessageBox.Show("Não foi possível abrir o navegador (" + e.Message + ").\n\nEndereço: " + endereco, "Utils Windows Acer"); }
+            catch (Exception e) { MessageBox.Show($"Não foi possível abrir o navegador ({e.Message}).\n\nEndereço: {endereco}", "Utils Windows Acer"); }
         });
     }
 

@@ -30,12 +30,12 @@ static class EconomiaAutomatica
             HzAnterior = Math.Max(1, TaxaDaTela.Ler(tela));
             PreferenciaECores.Definir(true);
             TaxaDaTela.Definir(tela, menor);
-            return "Fora da tomada: modo Economia ligado (" + menor + " Hz e E-cores).";
+            return $"Fora da tomada: modo Economia ligado (tela a {menor} Hz).";
         }
         if (anterior == 0) return null;
         HzAnterior = 0;
         PreferenciaECores.Definir(false);
         if (TaxaDaTela.Disponiveis(tela).Contains(anterior)) TaxaDaTela.Definir(tela, anterior);
-        return "Na tomada: modo Normal de volta (" + TaxaDaTela.Ler(tela) + " Hz).";
+        return $"Na tomada: modo Normal de volta ({TaxaDaTela.Ler(tela)} Hz).";
     }
 }

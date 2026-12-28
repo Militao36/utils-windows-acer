@@ -21,9 +21,11 @@ ignorar: LauncherQueNaoEJogo.exe
 ## Mudar o código
 
 1. Faça um fork e crie uma branch.
-2. Execute o `compilar.bat`. Ele usa o compilador do Windows, que aceita **C# 5**: sem `$"texto"` nem `?.`.
+2. Instale o [.NET SDK 10](https://dotnet.microsoft.com/download) ou mais novo e execute o `compilar.bat`. O código usa **C# 14** com .NET Framework 4.8, então algumas classes novas do .NET não existem aqui.
 3. Teste o programa e abra o Pull Request contando o que mudou e em qual notebook testou.
 
 ## Outros modelos de Acer
 
-O controle da ventoinha está liberado só para o PHN16-72, o único testado. Se quiser ajudar com outro modelo, [abra uma issue](../../issues/new?template=problema.md) antes: um comando errado pode deixar a ventoinha na velocidade errada.
+**Tem um Nitro 5 ou Nitro V 15?** O maior favor é testar e [contar como foi](../../issues/new?template=modelo.md).
+
+Para liberar a ventoinha em outro modelo, acrescente o nome dele em [`src/Hardware/Modelo.cs`](src/Hardware/Modelo.cs). Só faça isso se houver prova de que ele aceita os mesmos comandos, como uma entrada com `pwm` no driver [acer-wmi](https://github.com/torvalds/linux/blob/master/drivers/platform/x86/acer-wmi.c) do Linux. Um comando errado pode deixar a ventoinha na velocidade errada.

@@ -12,8 +12,8 @@ class Bandeja : NativeWindow, IDisposable
     const uint MOD_ALT = 0x1, MOD_NOREPEAT = 0x4000;
     public static readonly int MsgAbrir = RegisterWindowMessage("UtilsWindowsAcer_Abrir");
 
-    readonly NotifyIcon icone = new NotifyIcon();
-    readonly System.Windows.Forms.Timer jogos = new System.Windows.Forms.Timer { Interval = 3000 };
+    readonly NotifyIcon icone = new();
+    readonly System.Windows.Forms.Timer jogos = new() { Interval = 3000 };
     TelaPrincipal monitor;
 
     public Bandeja(bool mostrar)
@@ -30,7 +30,7 @@ class Bandeja : NativeWindow, IDisposable
 
         using (var ico = typeof(Bandeja).Assembly.GetManifestResourceStream("icone.ico"))
             icone.Icon = new Icon(ico, SystemInformation.SmallIconSize);
-        icone.Text = "Utils Windows Acer - Alt+1 a Alt+" + QuantidadeAtalhos;
+        icone.Text = $"Utils Windows Acer - Alt+1 a Alt+{QuantidadeAtalhos}";
         icone.ContextMenuStrip = menu;
         icone.DoubleClick += delegate { AbrirMonitor(); };
         icone.Visible = true;
@@ -40,7 +40,7 @@ class Bandeja : NativeWindow, IDisposable
         var falhas = new List<string>();
         for (int n = 1; n <= QuantidadeAtalhos; n++)
             if (!RegisterHotKey(Handle, n, MOD_ALT | MOD_NOREPEAT, (uint)('0' + n)))
-                falhas.Add("Alt+" + n);
+                falhas.Add($"Alt+{n}");
 
         if (falhas.Count > 0)
             icone.ShowBalloonTip(5000, "Atalho ocupado",

@@ -11,12 +11,16 @@ static class Tema
 
     public static void Preencher(Graphics g, Color cor, RectangleF r, float raio)
     {
-        using (var forma = Arredondado(r, raio)) using (var b = new SolidBrush(cor)) g.FillPath(b, forma);
+        using var forma = Arredondado(r, raio);
+        using var b = new SolidBrush(cor);
+        g.FillPath(b, forma);
     }
 
     public static void Contornar(Graphics g, Color cor, RectangleF r, float raio)
     {
-        using (var forma = Arredondado(r, raio)) using (var c = new Pen(cor)) g.DrawPath(c, forma);
+        using var forma = Arredondado(r, raio);
+        using var c = new Pen(cor);
+        g.DrawPath(c, forma);
     }
 
     static GraphicsPath Arredondado(RectangleF r, float raio)

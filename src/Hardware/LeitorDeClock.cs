@@ -7,9 +7,10 @@ using System.Runtime.InteropServices;
 // Usa os contadores de desempenho do Windows (PDH), que não exigem administrador.
 class LeitorDeClock : IDisposable
 {
-    public readonly List<Nucleo> Nucleos = new List<Nucleo>();
+    public readonly List<Nucleo> Nucleos = [];
+    public bool Hibrido => Nucleos.Exists(n => !n.Desempenho); // tem P-cores e E-cores
     const int IntervaloMinimo = 700; // ms
-    readonly System.Diagnostics.Stopwatch desdeLeitura = new System.Diagnostics.Stopwatch();
+    readonly System.Diagnostics.Stopwatch desdeLeitura = new();
     double baseP, baseE;
     IntPtr consulta, desempenho, uso;
 
@@ -37,31 +38,38 @@ class LeitorDeClock : IDisposable
         if (d.Count == 0) return false;
         foreach (var n in Nucleos)
         {
-            double v;
-            string nome = "0," + n.Indice;
-            n.Mhz = d.TryGetValue(nome, out v) ? v * (n.Desempenho ? baseP : baseE) / 100 : 0;
+            string nome = $"0,{n.Indice}";
+            n.Mhz = d.TryGetValue(nome, out double v) ? v * (n.Desempenho ? baseP : baseE) / 100 : 0;
             n.Uso = u.TryGetValue(nome, out v) ? Math.Max(0, Math.Min(100, v)) : 0;
         }
         return true;
     }
 
     // O contador é uma porcentagem da frequência base, que é menor nos E-cores.
-    // O Windows só informa a dos P-cores; a dos E-cores do i9-14900HX vem da ficha da Intel
-    // e foi conferida medindo o clock real. Em outro processador, os E-cores são aproximados.
+    // O Windows só informa a dos P-cores; a dos E-cores vem da ficha de cada processador. A do
+    // i9-14900HX foi conferida medindo o clock real. Fora desta lista, os E-cores são aproximados.
+    static readonly Dictionary<string, int> BaseDosECores = new()
+    {
+        ["14900HX"] = 1600,
+        ["12450H"] = 1500, ["12500H"] = 1800, ["12650H"] = 1700, ["12700H"] = 1700, // Nitro 5
+        ["13420H"] = 1500, ["13620H"] = 1800                                       // Nitro V 15
+    };
+
     void LerFrequenciaBase()
     {
         var info = new uint[Nucleos.Count * 6];
         if (CallNtPowerInformation(11, IntPtr.Zero, 0, info, info.Length * 4) != 0)
             throw new InvalidOperationException("O Windows não informou a frequência base.");
         baseP = baseE = info[1];
-        using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0"))
-            if (Convert.ToString(k.GetValue("ProcessorNameString")).Contains("14900HX")) baseE = 1600;
+        using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\CentralProcessor\0");
+        string nome = Convert.ToString(k.GetValue("ProcessorNameString"));
+        foreach (var b in BaseDosECores)
+            if (nome.EndsWith(b.Key) || nome.Contains(b.Key + " ")) baseE = b.Value;
     }
 
     void LerNucleos()
     {
-        int tamanho;
-        GetSystemCpuSetInformation(IntPtr.Zero, 0, out tamanho, IntPtr.Zero, 0);
+        GetSystemCpuSetInformation(IntPtr.Zero, 0, out int tamanho, IntPtr.Zero, 0);
         IntPtr p = Marshal.AllocHGlobal(tamanho);
         try
         {
@@ -84,8 +92,8 @@ class LeitorDeClock : IDisposable
     {
         const uint DOUBLE = 0x200, SEM_LIMITE_100 = 0x8000;
         var r = new Dictionary<string, double>();
-        int bytes = 0, itens;
-        PdhGetFormattedCounterArray(contador, DOUBLE | SEM_LIMITE_100, ref bytes, out itens, IntPtr.Zero);
+        int bytes = 0;
+        PdhGetFormattedCounterArray(contador, DOUBLE | SEM_LIMITE_100, ref bytes, out int itens, IntPtr.Zero);
         if (bytes == 0) return r;
         IntPtr p = Marshal.AllocHGlobal(bytes);
         try

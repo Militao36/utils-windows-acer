@@ -6,8 +6,7 @@ static class PlanoDeEnergia
 {
     public static Guid Ativo()
     {
-        IntPtr p;
-        Verificar(PowerGetActiveScheme(IntPtr.Zero, out p));
+        Verificar(PowerGetActiveScheme(IntPtr.Zero, out IntPtr p));
         try { return (Guid)Marshal.PtrToStructure(p, typeof(Guid)); }
         finally { LocalFree(p); }
     }

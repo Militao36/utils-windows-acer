@@ -4,15 +4,16 @@ using System.Runtime.InteropServices;
 // Limite de clock do plano de energia ativo, na tomada e na bateria. 0 = sem limite.
 static class LimiteDeClock
 {
-    static Guid processador = new Guid("54533251-82be-4824-96c1-47b60b740d00");
-    static Guid maximoE = new Guid("75b0ae3f-bce0-45a7-8c89-c9611c25e100"); // PROCFREQMAX
-    static Guid maximoP = new Guid("75b0ae3f-bce0-45a7-8c89-c9611c25e101"); // PROCFREQMAX1
+    static Guid processador = new("54533251-82be-4824-96c1-47b60b740d00");
+    static Guid maximoE = new("75b0ae3f-bce0-45a7-8c89-c9611c25e100"); // PROCFREQMAX: E-cores, ou todos se só houver um tipo
+    static Guid maximoP = new("75b0ae3f-bce0-45a7-8c89-c9611c25e101"); // PROCFREQMAX1
 
     public static uint Ler()
     {
         Guid plano = PlanoDeEnergia.Ativo();
-        uint valor;
-        Verificar(PowerReadACValueIndex(IntPtr.Zero, ref plano, ref processador, ref maximoP, out valor));
+        // Processador sem E-cores pode não ter o segundo ajuste.
+        if (PowerReadACValueIndex(IntPtr.Zero, ref plano, ref processador, ref maximoP, out uint valor) != 0)
+            Verificar(PowerReadACValueIndex(IntPtr.Zero, ref plano, ref processador, ref maximoE, out valor));
         return valor;
     }
 
@@ -20,7 +21,7 @@ static class LimiteDeClock
     {
         Guid plano = PlanoDeEnergia.Ativo();
         Gravar(plano, maximoE, mhz);
-        Gravar(plano, maximoP, mhz);
+        if (PowerReadACValueIndex(IntPtr.Zero, ref plano, ref processador, ref maximoP, out _) == 0) Gravar(plano, maximoP, mhz);
         Verificar(PowerSetActiveScheme(IntPtr.Zero, ref plano)); // aplica na hora
     }
 

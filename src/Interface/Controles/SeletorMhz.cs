@@ -30,7 +30,7 @@ class SeletorMhz : Control
         if (novo == valor) return;
         valor = novo;
         Invalidate();
-        if (Mudou != null) Mudou(this, EventArgs.Empty);
+        Mudou?.Invoke(this, EventArgs.Empty);
     }
 
     protected override void OnMouseDown(MouseEventArgs e)
@@ -66,7 +66,7 @@ class SeletorMhz : Control
         if (Focused && ShowFocusCues) Tema.Contornar(g, Tema.Tinta, r, Height * 0.2f);
         const TextFormatFlags Meio = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPadding;
         TextRenderer.DrawText(g, "−", Font, new Rectangle(0, 0, Height, Height), Tema.Tinta2, Meio);
-        TextRenderer.DrawText(g, valor + " MHz", Font, new Rectangle(Height, 0, Width - 2 * Height, Height), Tema.Tinta, Meio);
+        TextRenderer.DrawText(g, $"{valor} MHz", Font, new Rectangle(Height, 0, Width - 2 * Height, Height), Tema.Tinta, Meio);
         TextRenderer.DrawText(g, "+", Font, new Rectangle(Width - Height, 0, Height, Height), Tema.Tinta2, Meio);
     }
 }

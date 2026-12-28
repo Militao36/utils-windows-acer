@@ -6,9 +6,9 @@ using System.Runtime.InteropServices;
 
 static class TrocaDireta
 {
-    static readonly Guid ClsidShell = new Guid("C2F03A33-21F5-47FA-B4BB-156362A2F239");
-    static readonly Guid ClsidGerenteInterno = new Guid("C5E0CDCA-7B6E-41B2-9FC4-D93975CC467B");
-    static readonly Guid ClsidGerentePublico = new Guid("AA509086-5CA9-4C25-8F95-589D3C07B48A");
+    static readonly Guid ClsidShell = new("C2F03A33-21F5-47FA-B4BB-156362A2F239");
+    static readonly Guid ClsidGerenteInterno = new("C5E0CDCA-7B6E-41B2-9FC4-D93975CC467B");
+    static readonly Guid ClsidGerentePublico = new("AA509086-5CA9-4C25-8F95-589D3C07B48A");
 
     public static bool IrPara(int destino, IntPtr janela)
     {
@@ -16,15 +16,12 @@ static class TrocaDireta
         {
             var shell = (IServicos)Activator.CreateInstance(Type.GetTypeFromCLSID(ClsidShell));
             Guid servico = ClsidGerenteInterno, iid = typeof(IGerenteInterno).GUID;
-            object obj;
-            shell.QueryService(ref servico, ref iid, out obj);
+            shell.QueryService(ref servico, ref iid, out object obj);
             var gerente = (IGerenteInterno)obj;
 
-            ILista areas;
-            gerente.GetDesktops(out areas);
+            gerente.GetDesktops(out ILista areas);
             Guid iidArea = typeof(IArea).GUID;
-            object area;
-            areas.GetAt(destino, ref iidArea, out area);
+            areas.GetAt(destino, ref iidArea, out object area);
 
             // Tira o foco da janela atual; senão ela continuaria recebendo o teclado
             // depois da troca.
@@ -49,12 +46,10 @@ static class TrocaDireta
             if (h == janela || h == GetShellWindow() || !IsWindowVisible(h) || IsIconic(h)) return true;
             if (GetWindowTextLength(h) == 0) return true;
             if ((GetWindowLong(h, -20) & (Topo | Ferramenta | NaoAtiva)) != 0) return true;
-            bool nesta;
-            if (gerente.IsWindowOnCurrentVirtualDesktop(h, out nesta) != 0 || !nesta) return true;
-            int oculta; // 1 ou 2 = escondida pelo próprio programa ou pelo Windows
-            if (DwmGetWindowAttribute(h, 14, out oculta, 4) == 0 && (oculta & 1) != 0) return true;
-            Guid id;
-            if (gerente.GetWindowDesktopId(h, out id) != 0 || id == Guid.Empty) return true;
+            if (gerente.IsWindowOnCurrentVirtualDesktop(h, out bool nesta) != 0 || !nesta) return true;
+            // 1 ou 2 = escondida pelo próprio programa ou pelo Windows
+            if (DwmGetWindowAttribute(h, 14, out int oculta, 4) == 0 && (oculta & 1) != 0) return true;
+            if (gerente.GetWindowDesktopId(h, out Guid id) != 0 || id == Guid.Empty) return true;
             alvo = h;
             return false;
         }, IntPtr.Zero);

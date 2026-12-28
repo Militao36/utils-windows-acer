@@ -92,7 +92,7 @@ static class Inicio
 
     internal static string Xml(string exe)
     {
-        string usuario = "<UserId>" + WindowsIdentity.GetCurrent().User.Value + "</UserId>";
+        string usuario = $"<UserId>{WindowsIdentity.GetCurrent().User.Value}</UserId>";
         return "<Task version=\"1.3\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">"
             + "<RegistrationInfo><Description>Inicia o Utils Windows Acer com o Windows.</Description></RegistrationInfo>"
             + "<Triggers><LogonTrigger>" + usuario + "</LogonTrigger></Triggers>"

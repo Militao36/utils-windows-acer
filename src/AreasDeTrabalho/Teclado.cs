@@ -35,7 +35,7 @@ static class Teclado
         if (altDir) e.Add(Tecla(AltDir, false));
         e.Add(Tecla(Ctrl, true));
 
-        Enviar(e.ToArray());
+        Enviar([.. e]);
     }
 
     // Testa com F24, uma tecla que quase nenhum programa usa.

@@ -18,13 +18,13 @@ partial class TelaPrincipal : Form
     const double UsoMinimo = 15;     // abaixo disso não entra na comparação
     const int EsperaAposTroca = 5;   // segundos ignorados depois de mudar o limite
 
-    readonly LeitorDeClock leitor = new LeitorDeClock();
-    readonly SensorAcer sensor = new SensorAcer();
-    List<Nucleo> nucleos = new List<Nucleo>(); // cópia da última leitura, só usada pela janela
+    readonly LeitorDeClock leitor = new();
+    readonly SensorAcer sensor = new();
+    List<Nucleo> nucleos = []; // cópia da última leitura, só usada pela janela
     volatile bool encerrar;
-    readonly List<Ponto> historico = new List<Ponto>();
-    readonly SortedDictionary<uint, Resultado> resultados = new SortedDictionary<uint, Resultado>();
-    readonly Dictionary<uint, double> picos = new Dictionary<uint, double>(); // maior clock visto em cada limite
+    readonly List<Ponto> historico = [];
+    readonly SortedDictionary<uint, Resultado> resultados = [];
+    readonly Dictionary<uint, double> picos = []; // maior clock visto em cada limite
 
     uint limite;
     volatile uint gpuTemp, gpuMhz;
@@ -40,7 +40,7 @@ partial class TelaPrincipal : Form
 
         // Já começa com a temperatura e a última escolha da ventoinha.
         sensor.Ligar();
-        sensor.ControlarVentoinha = Preferencias.Ler("Ventoinha", 0) != 0;
+        sensor.ControlarVentoinha = Modelo.ControlaVentoinha && Preferencias.Ler("Ventoinha", 0) != 0;
         AtualizarBotoes();
     }
 
@@ -60,8 +60,7 @@ partial class TelaPrincipal : Form
                 }
             }
             catch (InvalidOperationException) { break; } // a janela foi fechada
-            uint graus, mhz;
-            PlacaDeVideo.Ler(out graus, out mhz);
+            PlacaDeVideo.Ler(out uint graus, out uint mhz);
             gpuTemp = graus;
             gpuMhz = mhz;
             while (!encerrar && tempo.ElapsedMilliseconds < 1000) Thread.Sleep(20);
@@ -95,8 +94,7 @@ partial class TelaPrincipal : Form
 
         if (desdeTroca > EsperaAposTroca && usoTotal >= UsoMinimo)
         {
-            Resultado r;
-            if (!resultados.TryGetValue(limite, out r)) resultados[limite] = r = new Resultado();
+            if (!resultados.TryGetValue(limite, out Resultado r)) resultados[limite] = r = new Resultado();
             r.Segundos++;
             r.Mhz += (mhzP - r.Mhz) / r.Segundos;
             r.Uso += (usoTotal - r.Uso) / r.Segundos;
@@ -113,8 +111,7 @@ partial class TelaPrincipal : Form
 
     double Pico(uint mhz)
     {
-        double v;
-        return picos.TryGetValue(mhz, out v) ? v : 0;
+        return picos.TryGetValue(mhz, out double v) ? v : 0;
     }
 
     // Média pesada pelo uso: núcleo parado não puxa o número para baixo.
@@ -175,6 +172,12 @@ partial class TelaPrincipal : Form
 
     void ControlarVentoinha(bool ligar)
     {
+        if (ligar && !Modelo.Testado && Preferencias.Ler("VentoinhaAceita", 0) == 0)
+        {
+            if (MessageBox.Show(this, $"O {Modelo.Nome} aceita os mesmos comandos de ventoinha, mas este programa ainda não foi testado nele.\n\nFique de olho na temperatura nos primeiros minutos. Para desfazer, clique em Automática (Acer).\n\nLigar mesmo assim?",
+                "Utils Windows Acer", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            Preferencias.Gravar("VentoinhaAceita", 1);
+        }
         if (ligar) sensor.Ligar();
         sensor.ControlarVentoinha = ligar;
         Preferencias.Gravar("Ventoinha", ligar ? 1 : 0);

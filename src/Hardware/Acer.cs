@@ -1,5 +1,5 @@
 // Acesso ao firmware da Acer: temperaturas e ventoinhas. Exige administrador.
-// Os comandos são os mesmos do driver acer-wmi do Linux, que suporta o Predator PHN16-72.
+// Os comandos são os mesmos do driver acer-wmi do Linux, que suporta vários Predator e Nitro.
 using System;
 using System.Management;
 
@@ -23,13 +23,6 @@ class Acer : IDisposable
         return (v & 0xFF) == 0 ? (int)(v >> 8 & 0xFFFF) : 0; // o 1º byte é o código de erro
     }
 
-    // Só mexe em ventoinha no modelo em que os comandos foram conferidos.
-    public static bool ModeloSuportado()
-    {
-        using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS"))
-            return k != null && Convert.ToString(k.GetValue("SystemProductName")).Trim() == "Predator PHN16-72";
-    }
-
     public bool VoltarAoAutomatico() { return Modo(ModoAcer); }
 
     // Velocidade das duas ventoinhas, de 0 a 100%.
@@ -46,13 +39,11 @@ class Acer : IDisposable
 
     ulong Chamar(string metodo, ulong valor)
     {
-        using (var entrada = acer.GetMethodParameters(metodo))
-        {
-            if (metodo.StartsWith("Get")) entrada["gmInput"] = (uint)valor;
-            else entrada["gmInput"] = valor;
-            using (var saida = acer.InvokeMethod(metodo, entrada, null))
-                return Convert.ToUInt64(saida["gmOutput"]);
-        }
+        using var entrada = acer.GetMethodParameters(metodo);
+        if (metodo.StartsWith("Get")) entrada["gmInput"] = (uint)valor;
+        else entrada["gmInput"] = valor;
+        using var saida = acer.InvokeMethod(metodo, entrada, null);
+        return Convert.ToUInt64(saida["gmOutput"]);
     }
 
     public void Dispose() { acer.Dispose(); }

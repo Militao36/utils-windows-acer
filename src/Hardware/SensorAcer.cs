@@ -38,7 +38,7 @@ class SensorAcer : IDisposable
             string nome = "UtilsWindowsAcer_" + Guid.NewGuid().ToString("N");
             using (pipe = new NamedPipeServerStream(nome, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
             {
-                Process.Start(new ProcessStartInfo(Application.ExecutablePath, Argumento + " " + nome) { UseShellExecute = false }).Dispose();
+                Process.Start(new ProcessStartInfo(Application.ExecutablePath, $"{Argumento} {nome}") { UseShellExecute = false }).Dispose();
                 var espera = pipe.BeginWaitForConnection(null, null);
                 if (!espera.AsyncWaitHandle.WaitOne(15000)) throw new TimeoutException("O leitor de temperatura não respondeu.");
                 pipe.EndWaitForConnection(espera);
@@ -87,7 +87,7 @@ class SensorAcer : IDisposable
     {
         fechado = true;
         var p = pipe;
-        if (p != null) p.Dispose();
+        p?.Dispose();
     }
 
     // Daqui para baixo roda no processo auxiliar.
@@ -95,16 +95,12 @@ class SensorAcer : IDisposable
     {
         try
         {
-            using (var canal = new NamedPipeClientStream(".", nome, PipeDirection.InOut, PipeOptions.Asynchronous))
-            {
-                canal.Connect(5000);
-                using (var texto = new StreamWriter(canal) { AutoFlush = true })
-                {
-                    try { using (var acer = new Acer()) Trabalhar(acer, canal, texto); }
-                    catch (ManagementException e) { texto.WriteLine("erro:" + e.Message.Trim()); }
-                    catch (InvalidOperationException e) { texto.WriteLine("erro:" + e.Message); }
-                }
-            }
+            using var canal = new NamedPipeClientStream(".", nome, PipeDirection.InOut, PipeOptions.Asynchronous);
+            canal.Connect(5000);
+            using var texto = new StreamWriter(canal) { AutoFlush = true };
+            try { using var acer = new Acer(); Trabalhar(acer, canal, texto); }
+            catch (ManagementException e) { texto.WriteLine($"erro:{e.Message.Trim()}"); }
+            catch (InvalidOperationException e) { texto.WriteLine($"erro:{e.Message}"); }
         }
         catch (IOException) { }      // o programa foi fechado
         catch (TimeoutException) { }
@@ -131,13 +127,13 @@ class SensorAcer : IDisposable
         }) { IsBackground = true }.Start();
 
         var curva = new CurvaVentoinha();
-        bool suportado = Acer.ModeloSuportado(), assumiu = false, recusou = false;
+        bool suportado = Modelo.ControlaVentoinha, assumiu = false, recusou = false;
         int aplicada = 0, desdeEnvio = 0;
         try
         {
             while (true)
             {
-                int cpu = acer.Ler(Acer.TempCpu), gpu = acer.Ler(Acer.TempGpu), rpm = acer.Ler(Acer.RpmCpu);
+                int cpu = Temperatura(acer, Acer.TempCpu), gpu = Temperatura(acer, Acer.TempGpu), rpm = acer.Ler(Acer.RpmCpu);
                 double silencio = (Stopwatch.GetTimestamp() - Interlocked.Read(ref contato)) / (double)Stopwatch.Frequency;
                 bool controlar = Interlocked.CompareExchange(ref pedido, 0, 0) == 1 && silencio < SemContato;
                 if (!controlar) { curva.Zerar(); recusou = false; }
@@ -156,10 +152,13 @@ class SensorAcer : IDisposable
                 aplicada = nova;
 
                 int situacao = controlar && (!suportado || recusou) ? -1 : aplicada;
-                texto.WriteLine(cpu + " " + rpm + " " + acer.Ler(Acer.RpmGpu) + " " + situacao);
+                texto.WriteLine($"{cpu} {rpm} {acer.Ler(Acer.RpmGpu)} {situacao}");
                 Thread.Sleep(1000);
             }
         }
         finally { if (assumiu) acer.VoltarAoAutomatico(); }
+
+        // Um valor impossível, em algum modelo diferente, conta como sem leitura.
+        static int Temperatura(Acer acer, uint sensor) => acer.Ler(sensor) is var t && t < 120 ? t : 0;
     }
 }
