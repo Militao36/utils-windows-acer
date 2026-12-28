@@ -45,7 +45,7 @@ partial class TelaPrincipal
             Botao(-1, "Núcleos", Margem + 128, 14, 120, delegate { MostrarAba(Nucleos); })
         ];
         foreach (var b in abas) b.BackColor = Tema.Fundo;
-        religar = Botao(VisaoGeral, "Tentar de novo", 176, 102, 130, delegate { sensor.Ligar(); AtualizarBotoes(); });
+        religar = Botao(VisaoGeral, "Tentar de novo", 176, 102, 130, delegate { TentarDeNovo(); });
 
         // Desempenho
         int x = Margem + 16, i = 0;

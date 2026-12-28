@@ -7,7 +7,6 @@
     <LangVersion>14</LangVersion>
     <UseWindowsForms>true</UseWindowsForms>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>1.2.0</Version>
     <Product>Utils Windows Acer</Product>
     <AssemblyTitle>Utils Windows Acer</AssemblyTitle>
     <ApplicationIcon>recursos\icone.ico</ApplicationIcon>
@@ -26,6 +25,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="instalador\**" />
     <Reference Include="Microsoft.CSharp" />
     <Reference Include="System.Management" />
     <EmbeddedResource Include="recursos\icone.ico" LogicalName="icone.ico" />

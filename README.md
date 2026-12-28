@@ -34,11 +34,19 @@ Para ver o seu modelo, abra o PowerShell e execute `(Get-CimInstance Win32_Compu
 
 ## Como usar
 
-1. Baixe o `UtilsWindowsAcer.exe` em [Releases](../../releases/latest).
-2. Abra e aceite o pedido de administrador, necessário para ler o sensor e controlar a ventoinha.
+1. Baixe o `UtilsWindowsAcer-Instalador.exe` em [Releases](../../releases/latest). Se preferir sem instalador, o `UtilsWindowsAcer.exe` instala o necessário ao abrir.
+2. Abra e aceite o pedido de administrador. Ele aparece só ao instalar, atualizar ou remover.
 3. Para abrir junto com o Windows, clique com o botão direito no ícone perto do relógio e marque **Iniciar com o Windows**.
 
-O `.exe` não tem assinatura digital, então o Windows pode mostrar um aviso ao abrir.
+O `.exe` não tem assinatura digital, então o Windows pode mostrar um aviso ao abrir. Para conferir se o arquivo é o original, execute `Get-FileHash` com o nome do arquivo no PowerShell e compare com o SHA-256 da página da versão, quando informado.
+
+Para remover, use os aplicativos instalados do Windows ou clique com o botão direito no ícone e escolha **Desinstalar**.
+
+## Segurança
+
+- A tela roda sem privilégio de administrador. Só o leitor do sensor tem, porque o firmware da Acer exige.
+- O leitor fica em Arquivos de Programas, onde só administradores gravam, e inicia com o Windows na conta SYSTEM. Sem a tela aberta, ele não lê nem muda nada.
+- Ele aceita apenas dois pedidos: ligar ou desligar o controle da ventoinha. A velocidade é decidida por ele, conforme a temperatura.
 
 ## Modo jogo
 
@@ -68,12 +76,12 @@ No PHN16-72, com o RPM medido:
 
 Nos Nitro, a curva é em porcentagem, porque o RPM de cada velocidade ainda não foi medido. Na tomada: 30% aos 75 °C, 55% aos 85 °C e 100% aos 95 °C. Na bateria, começa aos 82 °C. Se a ventoinha ficar mais lenta do que estava no automático, o programa acelera.
 
-Se o programa fechar ou travar, ou se o sensor parar de responder, a ventoinha volta para o automático da Acer. Se o processo auxiliar for encerrado à força, ela pode ficar na última velocidade até o programa ser reaberto com o controle ligado ou o PC reiniciar.
+Se o programa fechar ou travar, ou se o sensor parar de responder, a ventoinha volta para o automático da Acer. Se o leitor do sensor for encerrado à força, o que exige administrador, ela pode ficar na última velocidade até o programa ser reaberto com o controle ligado ou o PC reiniciar.
 
 ## Compilar
 
 1. Instale o [.NET SDK 10](https://dotnet.microsoft.com/download) ou mais novo.
-2. Execute o `compilar.bat`, ou abra o `UtilsWindowsAcer.csproj` em um editor compatível com o SDK.
+2. Execute o `compilar.bat`: ele gera o `UtilsWindowsAcer.exe` e o `UtilsWindowsAcer-Instalador.exe`, e mostra o SHA-256 dos dois. Para editar, abra o `UtilsWindowsAcer.csproj`. A versão fica no `Directory.Build.props`.
 
 O código usa C# 14 e gera um `.exe` para o .NET Framework 4.8, que já vem no Windows 11. Por isso, quem só usa o programa não instala nada.
 
@@ -86,7 +94,8 @@ O código usa C# 14 e gera um `.exe` para o .NET Framework 4.8, que já vem no W
 | `src/Energia` | Limite de clock, taxa da tela e economia |
 | `src/Jogos` | Detecção de jogos e troca do limite |
 | `src/AreasDeTrabalho` | Troca de área pelo teclado |
-| `src/Sistema` | Preferências, inicialização e links |
+| `src/Sistema` | Preferências, instalação do leitor do sensor, inicialização e links |
+| `instalador` | Projeto do instalador |
 | `recursos` | Lista de jogos, ícone e manifesto |
 
 ## Contribuir

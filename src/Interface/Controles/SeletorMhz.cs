@@ -6,7 +6,8 @@ using System.Windows.Forms;
 // Campo "−  4000 MHz  +". Também aceita as setas do teclado e a roda do mouse.
 class SeletorMhz : Control
 {
-    const int Minimo = 1000, Maximo = 5800, Passo = 100;
+    public const int Minimo = 1000, Maximo = 5800;
+    const int Passo = 100;
     int valor;
     public event EventHandler Mudou;
 

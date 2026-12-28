@@ -19,7 +19,8 @@ static class ModoJogo
 
     public static uint Mhz
     {
-        get { return (uint)Preferencias.Ler("MhzEmJogo", 4000); }
+        // Outro programa pode ter gravado qualquer número no registro.
+        get { return (uint)Math.Max(SeletorMhz.Minimo, Math.Min(SeletorMhz.Maximo, Preferencias.Ler("MhzEmJogo", 4000))); }
         set { Preferencias.Gravar("MhzEmJogo", (int)value); }
     }
 

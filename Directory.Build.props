@@ -1,0 +1,6 @@
+<Project>
+  <!-- Versão do programa e do instalador. -->
+  <PropertyGroup>
+    <Version>1.3.0</Version>
+  </PropertyGroup>
+</Project>

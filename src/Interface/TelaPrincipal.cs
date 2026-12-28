@@ -40,7 +40,8 @@ partial class TelaPrincipal : Form
 
         // Já começa com a temperatura e a última escolha da ventoinha.
         sensor.Ligar();
-        sensor.ControlarVentoinha = Modelo.ControlaVentoinha && Preferencias.Ler("Ventoinha", 0) != 0;
+        sensor.ControlarVentoinha = Modelo.ControlaVentoinha && Preferencias.Ler("Ventoinha", 0) != 0
+            && (Modelo.Testado || Preferencias.Ler("VentoinhaAceita", 0) != 0);
         AtualizarBotoes();
     }
 
@@ -183,6 +184,13 @@ partial class TelaPrincipal : Form
         Preferencias.Gravar("Ventoinha", ligar ? 1 : 0);
         AtualizarBotoes();
         Invalidate();
+    }
+
+    void TentarDeNovo()
+    {
+        if (!Instalacao.Existe && !Instalacao.Pedir(Instalacao.ArgumentoInstalar)) return;
+        sensor.Ligar();
+        AtualizarBotoes();
     }
 
     void ZerarMedidas()

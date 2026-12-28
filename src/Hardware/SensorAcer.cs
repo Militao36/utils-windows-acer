@@ -4,23 +4,30 @@ using System.Diagnostics;
 using System.IO;
 using System.IO.Pipes;
 using System.Management;
+using System.Security.AccessControl;
+using System.Security.Principal;
+using System.Text;
 using System.Threading;
-using System.Windows.Forms;
 
-// Uma segunda cópia do programa cuida do firmware da Acer e conversa por um pipe: manda os números
-// e recebe só "1" ou "0" (controlar a ventoinha ou não). Separada, ela percebe se o programa
+// O leitor (veja Instalacao.cs) cuida do firmware da Acer e conversa com a tela por um pipe: manda os
+// números e recebe só "1" ou "0" (controlar a ventoinha ou não). Separado, ele percebe se a tela
 // fechar ou travar e devolve a ventoinha à Acer.
+//
+// Qualquer programa do usuário pode se conectar a ele. Por isso não aceite pelo pipe velocidade,
+// caminho ou comando: quem decide a ventoinha é a curva, aqui dentro.
 class SensorAcer : IDisposable
 {
     public const string Argumento = "/sensor";
+    const string Canal = "UtilsWindowsAcer_Sensor";
     const int SemContato = 10; // segundos sem notícia do programa até devolver a ventoinha à Acer
+    const int EsperaEnvio = 5; // segundos até desistir de quem não lê as respostas
 
     public int Temperatura, VentoinhaCpu, VentoinhaGpu; // 0 = sem leitura
     public int Velocidade;                              // % aplicado; 0 = automático da Acer; -1 = recusado
     public volatile bool ControlarVentoinha;
     public volatile string Erro;
     public volatile bool Ligado;
-    NamedPipeServerStream pipe;
+    NamedPipeClientStream pipe;
     volatile bool fechado;
 
     public void Ligar()
@@ -35,13 +42,11 @@ class SensorAcer : IDisposable
     {
         try
         {
-            string nome = "UtilsWindowsAcer_" + Guid.NewGuid().ToString("N");
-            using (pipe = new NamedPipeServerStream(nome, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous))
+            if (!Instalacao.Existe) throw new InvalidOperationException("O leitor do sensor não está instalado.");
+            using (pipe = new NamedPipeClientStream(".", Canal, PipeDirection.InOut, PipeOptions.Asynchronous))
             {
-                Process.Start(new ProcessStartInfo(Application.ExecutablePath, $"{Argumento} {nome}") { UseShellExecute = false }).Dispose();
-                var espera = pipe.BeginWaitForConnection(null, null);
-                if (!espera.AsyncWaitHandle.WaitOne(15000)) throw new TimeoutException("O leitor de temperatura não respondeu.");
-                pipe.EndWaitForConnection(espera);
+                try { pipe.Connect(15000); }
+                catch (TimeoutException) { throw new TimeoutException("O leitor de temperatura não respondeu."); }
                 Conversar(pipe);
             }
         }
@@ -51,7 +56,7 @@ class SensorAcer : IDisposable
         Ligado = false;
     }
 
-    internal void Conversar(NamedPipeServerStream canal)
+    internal void Conversar(PipeStream canal)
     {
         new Thread(() =>
         {
@@ -90,24 +95,50 @@ class SensorAcer : IDisposable
         p?.Dispose();
     }
 
-    // Daqui para baixo roda no processo auxiliar.
-    public static void Enviar(string nome)
+    // Daqui para baixo roda no leitor, como SYSTEM. Fica parado até a tela se conectar.
+    public static void Atender()
     {
-        try
+        // Só quem está usando o PC. Read e Write não permitem criar outro pipe com este nome.
+        var permissoes = new PipeSecurity();
+        permissoes.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.InteractiveSid, null), PipeAccessRights.ReadWrite, AccessControlType.Allow));
+        permissoes.AddAccessRule(new PipeAccessRule(new SecurityIdentifier(WellKnownSidType.LocalSystemSid, null), PipeAccessRights.FullControl, AccessControlType.Allow));
+        while (true)
         {
-            using var canal = new NamedPipeClientStream(".", nome, PipeDirection.InOut, PipeOptions.Asynchronous);
-            canal.Connect(5000);
-            using var texto = new StreamWriter(canal) { AutoFlush = true };
-            try { using var acer = new Acer(); Trabalhar(acer, canal, texto); }
-            catch (ManagementException e) { texto.WriteLine($"erro:{e.Message.Trim()}"); }
-            catch (InvalidOperationException e) { texto.WriteLine($"erro:{e.Message}"); }
+            try
+            {
+                using var canal = new NamedPipeServerStream(Canal, PipeDirection.InOut, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous, 1024, 1024, permissoes);
+                canal.WaitForConnection();
+                try { using var acer = new Acer(); Trabalhar(acer, canal); }
+                catch (Exception e) when (e is ManagementException or InvalidOperationException)
+                {
+                    Escrever(canal, $"erro:{e.Message.Trim()}");
+                    Thread.Sleep(1000); // fechar já descartaria a mensagem
+                }
+            }
+            catch (Exception) { Thread.Sleep(1000); } // a tela fechou: espera a próxima
         }
-        catch (IOException) { }      // o programa foi fechado
-        catch (TimeoutException) { }
-        catch (ObjectDisposedException) { }
     }
 
-    static void Trabalhar(Acer acer, Stream canal, StreamWriter texto)
+    // Com limite de tempo: quem conecta e não lê travaria a ventoinha na última velocidade.
+    static void Escrever(Stream canal, string linha)
+    {
+        var b = Encoding.UTF8.GetBytes(linha + "\n");
+        var envio = canal.BeginWrite(b, 0, b.Length, null, null);
+        if (!envio.AsyncWaitHandle.WaitOne(EsperaEnvio * 1000)) throw new TimeoutException();
+        canal.EndWrite(envio);
+    }
+
+    static void DevolverVentoinha(Acer acer)
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            try { if (acer.VoltarAoAutomatico()) return; }
+            catch (ManagementException) { }
+            Thread.Sleep(500);
+        }
+    }
+
+    static void Trabalhar(Acer acer, Stream canal)
     {
         int pedido = 0;
         long contato = Stopwatch.GetTimestamp();
@@ -152,11 +183,11 @@ class SensorAcer : IDisposable
                 aplicada = nova;
 
                 int situacao = controlar && (!suportado || recusou) ? -1 : aplicada;
-                texto.WriteLine($"{cpu} {rpm} {acer.Ler(Acer.RpmGpu)} {situacao}");
+                Escrever(canal, $"{cpu} {rpm} {acer.Ler(Acer.RpmGpu)} {situacao}");
                 Thread.Sleep(1000);
             }
         }
-        finally { if (assumiu) acer.VoltarAoAutomatico(); }
+        finally { if (assumiu) DevolverVentoinha(acer); }
 
         // Um valor impossível, em algum modelo diferente, conta como sem leitura.
         static int Temperatura(Acer acer, uint sensor) => acer.Ler(sensor) is var t && t < 120 ? t : 0;

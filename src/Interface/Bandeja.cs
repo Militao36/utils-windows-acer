@@ -25,6 +25,7 @@ class Bandeja : NativeWindow, IDisposable
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir", null, delegate { AbrirMonitor(); });
         menu.Items.Add(iniciar);
+        menu.Items.Add("Desinstalar...", null, delegate { if (Instalacao.Desinstalar()) Application.Exit(); });
         menu.Items.Add("Sair", null, delegate { Application.Exit(); });
         menu.Opening += delegate { iniciar.Checked = Inicio.Ativo; };
 

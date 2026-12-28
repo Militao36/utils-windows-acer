@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Compile o programa antes: o .exe dele vai dentro do instalador. O compilar.bat faz os dois. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>UtilsWindowsAcer-Instalador</AssemblyName>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>14</LangVersion>
+    <UseWindowsForms>true</UseWindowsForms>
+    <PlatformTarget>x64</PlatformTarget>
+    <Product>Utils Windows Acer</Product>
+    <AssemblyTitle>Instalador do Utils Windows Acer</AssemblyTitle>
+    <ApplicationIcon>..\recursos\icone.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DebugType>none</DebugType>
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System.Management" />
+    <Compile Include="..\src\Sistema\*.cs;..\src\Hardware\*.cs;..\src\Energia\Bateria.cs" />
+    <EmbeddedResource Include="..\bin\Release\UtilsWindowsAcer.exe" LogicalName="programa.exe" />
+  </ItemGroup>
+
+</Project>
